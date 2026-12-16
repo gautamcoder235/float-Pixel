@@ -131,6 +131,8 @@ public partial class MainWindow : Window
     private bool _isExpanded;
     private bool _isSlim;
     private bool _isHudActive;
+    private bool _isHudNotification;
+    private AppNotificationItem? _activeNotificationPopupItem;
     private bool _isInitializingUi = true;
     private bool _hiddenByFullscreen;
     private bool _manuallyHidden;
@@ -248,6 +250,7 @@ public partial class MainWindow : Window
 
         _deck.CommandReceived += cmd => Dispatcher.Invoke(() => HandleDeckCommand(cmd));
         _deck.AgentWebhookReceived += (source, name, body) => Dispatcher.InvokeAsync(() => OnAgentWebhookReceived(source, name, body));
+        _deck.NotificationWebhookReceived += (app, title, body, aumid) => Dispatcher.InvokeAsync(() => OnNotificationWebhookReceived(app, title, body, aumid));
         _agents.AttentionRequested += ag => Dispatcher.InvokeAsync(() =>
         {
             if (!_settings.AgentsEnabled) return;
@@ -292,6 +295,8 @@ public partial class MainWindow : Window
         {
             _hudHideTimer.Stop();
             _isHudActive = false;
+            _isHudNotification = false;
+            _activeNotificationPopupItem = null;
             if (!_isExpanded) ApplyCollapsedVisualState();
         };
 
@@ -518,9 +523,104 @@ public partial class MainWindow : Window
             _lastObservedVolume = pct;
             PanelMedia.UpdateVolume(pct);
         };
-        PanelControls.WifiClicked += async (_, _) => { await _controls.ToggleRadioAsync(RadioKind.WiFi); await RefreshControlsAsync(); };
-        PanelControls.BluetoothClicked += async (_, _) => { await _controls.ToggleRadioAsync(RadioKind.Bluetooth); await RefreshControlsAsync(); };
-        PanelControls.NightLightClicked += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:nightlight") { UseShellExecute = true });
+        PanelControls.WifiClicked += async (_, _) =>
+        {
+            await _controls.ToggleRadioAsync(RadioKind.WiFi);
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            if (PanelControls.IsWifiOverlayOpen)
+            {
+                var nets = snap.WifiOn ? await _controls.ScanWifiNetworksAsync(forceScan: true) : [];
+                PanelControls.ShowWifiNetworksOverlay(nets, snap.WifiOn, _loc);
+            }
+        };
+        PanelControls.WifiOverlayRequested += async (_, _) =>
+        {
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            var nets = snap.WifiOn ? await _controls.ScanWifiNetworksAsync(forceScan: true) : [];
+            if (PanelControls.IsWifiOverlayOpen)
+            {
+                PanelControls.ShowWifiNetworksOverlay(nets, snap.WifiOn, _loc);
+            }
+        };
+        PanelControls.WifiConnectRequested += async (_, req) =>
+        {
+            await _controls.ConnectWifiAsync(req.Ssid, req.Passphrase);
+            await Task.Delay(750);
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            if (PanelControls.IsWifiOverlayOpen)
+            {
+                var nets = await _controls.ScanWifiNetworksAsync(forceScan: false);
+                PanelControls.ShowWifiNetworksOverlay(nets, snap.WifiOn, _loc);
+            }
+        };
+        PanelControls.WifiDisconnectRequested += async (_, _) =>
+        {
+            await _controls.DisconnectWifiAsync();
+            await Task.Delay(350);
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            if (PanelControls.IsWifiOverlayOpen)
+            {
+                var nets = await _controls.ScanWifiNetworksAsync(forceScan: false);
+                PanelControls.ShowWifiNetworksOverlay(nets, snap.WifiOn, _loc);
+            }
+        };
+        PanelControls.BluetoothClicked += async (_, _) =>
+        {
+            await _controls.ToggleRadioAsync(RadioKind.Bluetooth);
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            if (PanelControls.IsBluetoothOverlayOpen)
+            {
+                var devs = snap.BluetoothOn ? await _controls.ListBluetoothDevicesAsync(includeDiscoverable: false) : [];
+                PanelControls.ShowBluetoothDevicesOverlay(devs, snap.BluetoothOn, snap.BluetoothAvailable, _loc);
+            }
+        };
+        PanelControls.BluetoothOverlayRequested += async (_, includeDiscoverable) =>
+        {
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            var devs = snap.BluetoothOn ? await _controls.ListBluetoothDevicesAsync(includeDiscoverable) : [];
+            if (PanelControls.IsBluetoothOverlayOpen)
+            {
+                PanelControls.ShowBluetoothDevicesOverlay(devs, snap.BluetoothOn, snap.BluetoothAvailable, _loc);
+            }
+        };
+        PanelControls.BluetoothDeviceActionRequested += async (_, req) =>
+        {
+            await _controls.SetBluetoothDeviceConnectedAsync(req.Device, req.Connect);
+            await Task.Delay(450);
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            if (PanelControls.IsBluetoothOverlayOpen)
+            {
+                var devs = await _controls.ListBluetoothDevicesAsync(includeDiscoverable: false);
+                PanelControls.ShowBluetoothDevicesOverlay(devs, snap.BluetoothOn, snap.BluetoothAvailable, _loc);
+            }
+        };
+        PanelControls.NightLightClicked += async (_, _) =>
+        {
+            if (!_controls.ToggleNightLight())
+            {
+                Process.Start(new ProcessStartInfo("ms-settings:nightlight") { UseShellExecute = true });
+                return;
+            }
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            if (PanelControls.IsNightLightOverlayOpen)
+            {
+                PanelControls.ShowNightLightOverlay();
+            }
+        };
+        PanelControls.NightLightStrengthChanged += async (_, pct) =>
+        {
+            _controls.SetNightLightStrength(pct);
+            var snap = await _controls.ReadSnapshotAsync();
+            PanelControls.ApplySnapshot(snap, _focusRunning, _loc);
+        };
         PanelControls.FocusClicked += (_, _) => ToggleFocusTimer();
         PanelControls.MuteClicked += async (_, _) =>
         {
@@ -665,7 +765,9 @@ public partial class MainWindow : Window
         };
         PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (e.OriginalSource is DependencyObject d && FindVisualParent<System.Windows.Controls.TextBox>(d) is not null)
+            if (e.OriginalSource is DependencyObject d &&
+                (FindVisualParent<System.Windows.Controls.TextBox>(d) is not null ||
+                 FindVisualParent<System.Windows.Controls.PasswordBox>(d) is not null))
             {
                 SetActivationAllowed(true);
                 if (_hwnd != IntPtr.Zero) SetForegroundWindow(_hwnd);
@@ -687,7 +789,7 @@ public partial class MainWindow : Window
     }
 
     private static bool IsEditingTextInput() =>
-        Keyboard.FocusedElement is System.Windows.Controls.TextBox;
+        Keyboard.FocusedElement is System.Windows.Controls.TextBox or System.Windows.Controls.PasswordBox;
 
     private static T? FindVisualParent<T>(DependencyObject? child) where T : DependencyObject
     {
@@ -940,9 +1042,13 @@ public partial class MainWindow : Window
         double m = Math.Clamp(_slimMorphSpring.Value, 0.0, 1.0);
         double b = Math.Max(0.0, _hoverBreathSpring.Value);
 
-        double baseW = Lerp(Lerp(_compactWidthSpring.Value, MotionSpec.SlimWidth, m), MotionSpec.HudWidth, u);
-        double baseH = Lerp(Lerp(MotionSpec.CompactHeight, MotionSpec.SlimHeight, m), MotionSpec.HudHeight, u);
-        double baseR = Lerp(Lerp(MotionSpec.CompactCornerRadius, MotionSpec.SlimCornerRadius, m), MotionSpec.CompactCornerRadius, u);
+        double hudTargetW = _isHudNotification ? MotionSpec.NotifyHudWidth : MotionSpec.HudWidth;
+        double hudTargetH = _isHudNotification ? MotionSpec.NotifyHudHeight : MotionSpec.HudHeight;
+        double hudTargetR = _isHudNotification ? MotionSpec.NotifyHudCornerRadius : MotionSpec.CompactCornerRadius;
+
+        double baseW = Lerp(Lerp(_compactWidthSpring.Value, MotionSpec.SlimWidth, m), hudTargetW, u);
+        double baseH = Lerp(Lerp(MotionSpec.CompactHeight, MotionSpec.SlimHeight, m), hudTargetH, u);
+        double baseR = Lerp(Lerp(MotionSpec.CompactCornerRadius, MotionSpec.SlimCornerRadius, m), hudTargetR, u);
 
         double w = Lerp(baseW, MotionSpec.ExpandedWidth, e);
         double h = Lerp(baseH, MotionSpec.ExpandedHeight, e);
@@ -983,6 +1089,9 @@ public partial class MainWindow : Window
         double hudOp = Math.Clamp((u - 0.10) / 0.65, 0.0, 1.0) * Math.Clamp(1.0 - e / 0.35, 0.0, 1.0);
         HudView.Opacity = hudOp;
         HudView.Visibility = hudOp > 0.008 ? Visibility.Visible : Visibility.Hidden;
+        bool hudClickable = _isHudActive && _isHudNotification && hudOp > 0.35;
+        HudView.IsHitTestVisible = hudClickable;
+        HudNotifyView.IsHitTestVisible = hudClickable;
         double hs = 0.94 + 0.06 * hudOp;
         HudViewScale.ScaleX = hs;
         HudViewScale.ScaleY = hs;
@@ -993,17 +1102,30 @@ public partial class MainWindow : Window
         SlimStripView.Visibility = slimOp > 0.008 ? Visibility.Visible : Visibility.Hidden;
         SlimStripView.IsHitTestVisible = _isSlim && slimOp > 0.4 && !_isExpanded;
 
+        double clipW = Math.Max(0, w - 2.0);
+        double clipH = Math.Max(0, h - (isNotch ? 1.0 : 2.0));
+        double clipR = Math.Max(0, r - 1.0);
+
+        double hudTintOp = _isHudNotification ? hudOp : 0.0;
+        HudNotifyTintBackdrop.Opacity = hudTintOp;
+        bool showHudTint = hudTintOp > 0.006;
+        HudNotifyTintBackdrop.Visibility = showHudTint ? Visibility.Visible : Visibility.Hidden;
+        if (showHudTint)
+        {
+            UpdateElementRoundedClip(HudNotifyTintBackdrop, clipW, clipH, clipR, isNotch);
+        }
+
         double ambOp = Math.Clamp(_ambientOpacitySpring.Value, 0.0, 1.0) * Math.Clamp((e - 0.05) / 0.65, 0.0, 1.0);
         IslandAmbientBackdrop.Opacity = ambOp;
         bool showAmb = ambOp > 0.006 && IslandAmbientArtImg.Source is not null;
         IslandAmbientBackdrop.Visibility = showAmb ? Visibility.Visible : Visibility.Hidden;
         if (showAmb)
         {
-            UpdateAmbientRoundedClip(Math.Max(0, w - 2.0), Math.Max(0, h - (isNotch ? 1.0 : 2.0)), Math.Max(0, r - 1.0), isNotch);
+            UpdateElementRoundedClip(IslandAmbientBackdrop, clipW, clipH, clipR, isNotch);
         }
     }
 
-    private void UpdateAmbientRoundedClip(double width, double height, double radius, bool isNotch)
+    private static void UpdateElementRoundedClip(FrameworkElement target, double width, double height, double radius, bool isNotch)
     {
         if (width <= 1 || height <= 1) return;
         double rx = Math.Min(radius, width / 2.0);
@@ -1013,7 +1135,7 @@ public partial class MainWindow : Window
         {
             var clip = new RectangleGeometry(new Rect(0, 0, width, height), rx, ry);
             clip.Freeze();
-            IslandAmbientBackdrop.Clip = clip;
+            target.Clip = clip;
             return;
         }
 
@@ -1034,7 +1156,7 @@ public partial class MainWindow : Window
         }
         var geo = new PathGeometry([fig]);
         geo.Freeze();
-        IslandAmbientBackdrop.Clip = geo;
+        target.Clip = geo;
     }
 
     private void ApplyShellCornerRadii(double r, bool isNotch)
@@ -1077,6 +1199,11 @@ public partial class MainWindow : Window
             return;
         }
 
+        _isHudNotification = false;
+        _activeNotificationPopupItem = null;
+        HudNotifyView.Visibility = Visibility.Collapsed;
+        HudStandardView.Visibility = Visibility.Visible;
+
         string iconKey = ResolveHudIconKey(kind, label, value);
         HudIconPath.Data = (Geometry)System.Windows.Application.Current.FindResource(iconKey);
         HudLabelText.Text = label;
@@ -1101,13 +1228,118 @@ public partial class MainWindow : Window
         _hudHideTimer.Start();
     }
 
+    private void ShowNotificationHud(AppNotificationItem item, string previewText)
+    {
+        if (_isExpanded)
+        {
+            ShowNotificationExpandedToast(item, previewText);
+            PulseNotificationTabBell();
+            return;
+        }
+
+        var (iconBmp, palette) = NotificationsPanelView.ResolveNotificationVisualStyle(item);
+        HudNotifyTintFill.Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End);
+        string displayApp = string.IsNullOrWhiteSpace(item.AppName) ? "Float Pixel" : item.AppName.Trim();
+        string displayContent = string.IsNullOrWhiteSpace(previewText) ? displayApp : previewText.Trim();
+
+        HudNotifyAppText.Text = displayApp;
+        HudNotifyContentText.Text = displayContent;
+
+        if (iconBmp is not null)
+        {
+            HudNotifyIconImg.Source = iconBmp;
+            HudNotifyIconImg.Visibility = Visibility.Visible;
+            HudNotifyVectorPath.Visibility = Visibility.Collapsed;
+            HudNotifyMonogram.Visibility = Visibility.Collapsed;
+            HudNotifyIconBg.Background = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
+        }
+        else if (palette.IconGeometry is not null)
+        {
+            HudNotifyVectorPath.Data = palette.IconGeometry;
+            HudNotifyVectorPath.Visibility = Visibility.Visible;
+            HudNotifyIconImg.Visibility = Visibility.Collapsed;
+            HudNotifyMonogram.Visibility = Visibility.Collapsed;
+            HudNotifyIconBg.Background = new SolidColorBrush(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
+        }
+        else
+        {
+            HudNotifyIconImg.Visibility = Visibility.Collapsed;
+            HudNotifyVectorPath.Visibility = Visibility.Collapsed;
+            HudNotifyMonogram.Text = displayApp[..1].ToUpperInvariant();
+            HudNotifyMonogram.Visibility = Visibility.Visible;
+            HudNotifyIconBg.Background = new SolidColorBrush(Color.FromArgb(0x2A, 0xFF, 0xFF, 0xFF));
+        }
+
+        HudStandardView.Visibility = Visibility.Collapsed;
+        HudNotifyView.Visibility = Visibility.Visible;
+
+        _activeNotificationPopupItem = item;
+        _isHudNotification = true;
+        _isHudActive = true;
+        _hudHideTimer.Interval = TimeSpan.FromMilliseconds(EffectiveNotifyDurationMs);
+        if (!EffectiveReduceMotion)
+        {
+            _hoverBreathSpring.Impulse(0.45);
+            TriggerBellSwingAnimation(HudNotifyIconRotate, HudNotifyIconScale);
+        }
+        ApplyMorphTargets(snap: false);
+        _hudHideTimer.Stop();
+        _hudHideTimer.Start();
+    }
+
     private void ShowExpandedToast(HudKind kind, string label, string value)
     {
+        _activeNotificationPopupItem = null;
+        ExpandedToastBanner.SetResourceReference(Border.BackgroundProperty, "CardSurfaceBrush");
+        ExpandedToastBanner.SetResourceReference(Border.BorderBrushProperty, "DividerBrush");
+        ExpandedToastIconImg.Visibility = Visibility.Collapsed;
+        ExpandedToastIconPath.Visibility = Visibility.Visible;
+        ExpandedToastIconPath.SetResourceReference(System.Windows.Shapes.Path.StrokeProperty, "ActiveAccentBrush");
         string iconKey = ResolveHudIconKey(kind, label, value);
         ExpandedToastIconPath.Data = (Geometry)System.Windows.Application.Current.FindResource(iconKey);
         ExpandedToastAppText.Text = label;
         ExpandedToastBodyText.Text = string.IsNullOrWhiteSpace(value) ? label : value;
 
+        AnimateExpandedToastIn();
+    }
+
+    private void ShowNotificationExpandedToast(AppNotificationItem item, string previewText)
+    {
+        var (iconBmp, palette) = NotificationsPanelView.ResolveNotificationVisualStyle(item);
+        ExpandedToastBanner.Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End);
+        ExpandedToastBanner.BorderBrush = new SolidColorBrush(Color.FromArgb(0x38, 0xFF, 0xFF, 0xFF));
+
+        string displayApp = string.IsNullOrWhiteSpace(item.AppName) ? "Float Pixel" : item.AppName.Trim();
+        ExpandedToastAppText.Text = displayApp;
+        ExpandedToastBodyText.Text = string.IsNullOrWhiteSpace(previewText) ? displayApp : previewText.Trim();
+
+        if (iconBmp is not null)
+        {
+            ExpandedToastIconImg.Source = iconBmp;
+            ExpandedToastIconImg.Visibility = Visibility.Visible;
+            ExpandedToastIconPath.Visibility = Visibility.Collapsed;
+        }
+        else if (palette.IconGeometry is not null)
+        {
+            ExpandedToastIconImg.Visibility = Visibility.Collapsed;
+            ExpandedToastIconPath.Visibility = Visibility.Visible;
+            ExpandedToastIconPath.Stroke = System.Windows.Media.Brushes.White;
+            ExpandedToastIconPath.Data = palette.IconGeometry;
+        }
+        else
+        {
+            ExpandedToastIconImg.Visibility = Visibility.Collapsed;
+            ExpandedToastIconPath.Visibility = Visibility.Visible;
+            ExpandedToastIconPath.Stroke = System.Windows.Media.Brushes.White;
+            ExpandedToastIconPath.Data = (Geometry)System.Windows.Application.Current.FindResource("Lucide_Bell");
+        }
+
+        _activeNotificationPopupItem = item;
+        AnimateExpandedToastIn();
+    }
+
+    private void AnimateExpandedToastIn()
+    {
         _isExpandedToastVisible = true;
         ExpandedToastBanner.Visibility = Visibility.Visible;
         ExpandedToastBanner.IsHitTestVisible = true;
@@ -1182,8 +1414,37 @@ public partial class MainWindow : Window
     private void ExpandedToastBanner_Click(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
+        var item = _activeNotificationPopupItem;
+        _activeNotificationPopupItem = null;
         DismissExpandedToast();
-        OpenPanel(CardPanel.Notifications);
+        if (item is not null)
+        {
+            OpenNotificationApp(item);
+        }
+        else
+        {
+            OpenPanel(CardPanel.Notifications);
+        }
+    }
+
+    private void HudNotifyView_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        _hoverOpenTimer.Stop();
+        var item = _activeNotificationPopupItem;
+        _activeNotificationPopupItem = null;
+        _isHudActive = false;
+        _isHudNotification = false;
+        _hudHideTimer.Stop();
+        ApplyMorphTargets(snap: EffectiveReduceMotion);
+        if (item is not null)
+        {
+            OpenNotificationApp(item);
+        }
+        else
+        {
+            OpenPanel(CardPanel.Notifications, expandIfCollapsed: true);
+        }
     }
 
     private void PulseNotificationTabBell()
@@ -1246,9 +1507,9 @@ public partial class MainWindow : Window
             : _loc.T("Notifications");
     }
 
-    private void RaiseNotification(string appName, string title, string body, HudKind hudKind = HudKind.Notification, bool showHud = true, bool playSound = false)
+    private void RaiseNotification(string appName, string title, string body, HudKind hudKind = HudKind.Notification, bool showHud = true, bool playSound = false, string? appAumid = null)
     {
-        _notifications.AddNotice(appName, title, body, EffectiveNotifyMaxCount);
+        var item = _notifications.AddNotice(appName, title, body, EffectiveNotifyMaxCount, appAumid);
         PanelNotifications.Refresh(_notifications.Items, _loc, _settings.NotifyShowPreview);
         if (_isExpanded && _activePanel == CardPanel.Notifications)
         {
@@ -1264,9 +1525,19 @@ public partial class MainWindow : Window
         if (showHud)
         {
             string hudValue = hudKind == HudKind.Notification
-                ? (_settings.NotifyShowPreview ? title : _loc.T("Preview hidden"))
+                ? (_settings.NotifyShowPreview
+                    ? (!string.IsNullOrWhiteSpace(title) ? title : body)
+                    : _loc.T("Preview hidden"))
                 : body;
-            ShowHud(hudKind, appName, hudValue);
+            if (hudKind == HudKind.Notification)
+            {
+                ShowNotificationHud(item, hudValue);
+                if (!_isExpanded) PulseNotificationTabBell();
+            }
+            else
+            {
+                ShowHud(hudKind, appName, hudValue);
+            }
         }
     }
 
@@ -1937,6 +2208,23 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnNotificationWebhookReceived(string app, string title, string body, string aumid)
+    {
+        string safeApp = string.IsNullOrWhiteSpace(app) ? "Float Pixel" : app.Trim();
+        string safeTitle = string.IsNullOrWhiteSpace(title)
+            ? (string.IsNullOrWhiteSpace(body) ? safeApp : body.Trim())
+            : title.Trim();
+        string safeBody = string.IsNullOrWhiteSpace(body) ? safeTitle : body.Trim();
+        RaiseNotification(
+            safeApp,
+            safeTitle,
+            safeBody,
+            HudKind.Notification,
+            showHud: true,
+            playSound: _settings.NotifySound,
+            appAumid: string.IsNullOrWhiteSpace(aumid) ? null : aumid.Trim());
+    }
+
     private static void FocusWindowHandle(IntPtr hwnd)
     {
         if (hwnd == IntPtr.Zero) return;
@@ -2204,7 +2492,7 @@ public partial class MainWindow : Window
                             ? first.Body
                             : first.Title)
                         : _loc.T("Preview hidden");
-                    ShowHud(HudKind.Notification, first.AppName, hudVal);
+                    ShowNotificationHud(first, hudVal);
                     if (!_isExpanded) PulseNotificationTabBell();
                 }
             }
@@ -3110,6 +3398,10 @@ public partial class MainWindow : Window
 
     public void OpenSettingsWindow(string? initialCategory = null)
     {
+        if (_isExpanded)
+        {
+            SetExpanded(false);
+        }
         if (_settingsWindow is { IsVisible: true })
         {
             if (!string.IsNullOrWhiteSpace(initialCategory))

@@ -196,9 +196,7 @@ public partial class NotificationsPanelView : UserControl
         Style iconBtnStyle,
         Geometry closeGeo)
     {
-        var (iconBmp, themeColor) = ResolveAppIconAndTheme(item);
-        var seedHex = $"#{themeColor.R:X2}{themeColor.G:X2}{themeColor.B:X2}";
-        var palette = ShortcutVisualHelper.ResolveBrandStyle(item.AppName ?? "Windows", item.AppAumid ?? item.AppName ?? "Windows", seedHex);
+        var (iconBmp, palette) = ResolveNotificationVisualStyle(item);
 
         var cardHost = new Grid
         {
@@ -399,6 +397,14 @@ public partial class NotificationsPanelView : UserControl
         };
 
         return cardHost;
+    }
+
+    public static (BitmapSource? Icon, ShortcutBrandPalette Palette) ResolveNotificationVisualStyle(AppNotificationItem item)
+    {
+        var (iconBmp, themeColor) = ResolveAppIconAndTheme(item);
+        var seedHex = $"#{themeColor.R:X2}{themeColor.G:X2}{themeColor.B:X2}";
+        var palette = ShortcutVisualHelper.ResolveBrandStyle(item.AppName ?? "Windows", item.AppAumid ?? item.AppName ?? "Windows", seedHex);
+        return (iconBmp, palette);
     }
 
     private static (BitmapSource? Icon, Color Theme) ResolveAppIconAndTheme(AppNotificationItem item)

@@ -18,6 +18,7 @@ public sealed class DeckServerService : IDisposable
 
     public event Action<string>? CommandReceived;
     public event Action<string, string, string>? AgentWebhookReceived;
+    public event Action<string, string, string, string>? NotificationWebhookReceived;
 
     public bool Start(int port)
     {
@@ -80,6 +81,20 @@ public sealed class DeckServerService : IDisposable
                     ctx.Response.ContentType = "application/json";
                     await ctx.Response.OutputStream.WriteAsync(ok, ct);
                 }
+                else if (path.Equals("/notify", StringComparison.OrdinalIgnoreCase))
+                {
+                    string body = string.Empty;
+                    if (ctx.Request.HasEntityBody)
+                    {
+                        using var reader = new System.IO.StreamReader(ctx.Request.InputStream, ctx.Request.ContentEncoding ?? Encoding.UTF8);
+                        body = await reader.ReadToEndAsync(ct);
+                    }
+                    ParseNotifyPayload(ctx.Request.QueryString, body, out var app, out var title, out var msg, out var aumid);
+                    NotificationWebhookReceived?.Invoke(app, title, msg, aumid);
+                    var ok = Encoding.UTF8.GetBytes("{\"ok\":true}");
+                    ctx.Response.ContentType = "application/json";
+                    await ctx.Response.OutputStream.WriteAsync(ok, ct);
+                }
                 else if (path.StartsWith("/cmd/", StringComparison.OrdinalIgnoreCase))
                 {
                     var cmd = path["/cmd/".Length..];
@@ -137,6 +152,40 @@ public sealed class DeckServerService : IDisposable
             return (socket.LocalEndPoint as IPEndPoint)?.Address.ToString();
         }
         catch { return null; }
+    }
+
+    public static void ParseNotifyPayload(
+        System.Collections.Specialized.NameValueCollection query,
+        string body,
+        out string app,
+        out string title,
+        out string message,
+        out string aumid)
+    {
+        app = query["app"] ?? "Float Pixel";
+        title = query["title"] ?? string.Empty;
+        message = query["body"] ?? string.Empty;
+        aumid = query["aumid"] ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(body)) return;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(body);
+            var root = doc.RootElement;
+            if (root.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+            if (root.TryGetProperty("app", out var pApp) && pApp.ValueKind == System.Text.Json.JsonValueKind.String)
+                app = pApp.GetString() ?? app;
+            if (root.TryGetProperty("title", out var pTitle) && pTitle.ValueKind == System.Text.Json.JsonValueKind.String)
+                title = pTitle.GetString() ?? title;
+            if (root.TryGetProperty("body", out var pBody) && pBody.ValueKind == System.Text.Json.JsonValueKind.String)
+                message = pBody.GetString() ?? message;
+            if (root.TryGetProperty("aumid", out var pAumid) && pAumid.ValueKind == System.Text.Json.JsonValueKind.String)
+                aumid = pAumid.GetString() ?? aumid;
+        }
+        catch
+        {
+            if (string.IsNullOrWhiteSpace(message)) message = body.Trim();
+        }
     }
 
     public void Dispose() => Stop();

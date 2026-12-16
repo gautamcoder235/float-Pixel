@@ -395,4 +395,53 @@ public class CoreTests
         var sampleDate = new DateTime(2026, 12, 16, 23, 35, 0);
         Assert.Equal("16 12 26", ClockFormatter.FormatDate(sampleDate, loaded, System.Globalization.CultureInfo.InvariantCulture));
     }
+
+    [Fact]
+    public void DeckServerService_ParseNotifyPayload_ExtractsAppTitleBodyAndAumid()
+    {
+        var query = System.Web.HttpUtility.ParseQueryString("app=QueryApp&title=QueryTitle");
+        string json = "{\"app\":\"Discord\",\"title\":\"Alex\",\"body\":\"See you at 8!\",\"aumid\":\"com.squirrel.Discord.Discord\"}";
+        DeckServerService.ParseNotifyPayload(query, json, out var app, out var title, out var body, out var aumid);
+
+        Assert.Equal("Discord", app);
+        Assert.Equal("Alex", title);
+        Assert.Equal("See you at 8!", body);
+        Assert.Equal("com.squirrel.Discord.Discord", aumid);
+    }
+
+    [Fact]
+    public void WindowsRadioControlHelper_NightLightCloudStore_TogglesAndReadsStrengthCleanly()
+    {
+        byte[] offState =
+        [
+            0x43, 0x42, 0x01, 0x00, 0x0A, 0x02, 0x01, 0x00, 0x2A, 0x06,
+            0xB2, 0xD9, 0x86, 0xD9, 0x06, 0x2A, 0x2B, 0x0E, 0x13, 0x43,
+            0x42, 0x01, 0x00, 0xD0, 0x0A, 0x02, 0xC6, 0x14, 0xE2, 0xCF,
+            0xCE, 0x91, 0x89, 0x9B, 0xE3, 0xEE, 0x01, 0x00, 0x00, 0x00, 0x00
+        ];
+        Assert.False(WindowsRadioControlHelper.IsNightLightEnabled(offState));
+
+        byte[] onState = WindowsRadioControlHelper.BuildNightLightStateBytes(offState, enable: true)!;
+        Assert.NotNull(onState);
+        Assert.Equal(43, onState.Length);
+        Assert.Equal(0x15, onState[18]);
+        Assert.True(WindowsRadioControlHelper.IsNightLightEnabled(onState));
+
+        byte[] backOff = WindowsRadioControlHelper.BuildNightLightStateBytes(onState, enable: false)!;
+        Assert.Equal(41, backOff.Length);
+        Assert.Equal(0x13, backOff[18]);
+        Assert.False(WindowsRadioControlHelper.IsNightLightEnabled(backOff));
+
+        byte[] sampleSettings =
+        [
+            0x43, 0x42, 0x01, 0x00, 0x0A, 0x02, 0x01, 0x00, 0x2A, 0x06,
+            0xD6, 0xD9, 0x86, 0xD9, 0x06, 0x2A, 0x2B, 0x0E, 0x21, 0x43,
+            0x42, 0x01, 0x00, 0xCA, 0x14, 0x0E, 0x15, 0x00, 0xCA, 0x1E,
+            0x0E, 0x07, 0x00, 0xCF, 0x28, 0xA0, 0x2D, 0xCA, 0x32, 0x0E,
+            0x13, 0x2E, 0x11, 0x00, 0xCA, 0x3C, 0x0E, 0x06, 0x2E, 0x26,
+            0x00, 0x00, 0x00, 0x00, 0x00
+        ];
+        byte[] warmerSettings = WindowsRadioControlHelper.BuildNightLightSettingsBytes(sampleSettings, 70)!;
+        Assert.InRange(WindowsRadioControlHelper.ReadNightLightStrengthPercent(warmerSettings), 68, 72);
+    }
 }

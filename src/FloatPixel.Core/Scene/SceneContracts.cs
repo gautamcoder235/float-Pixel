@@ -252,6 +252,9 @@ public static class MotionSpec
 
     public const double HudWidth = 256.0;
     public const double HudHeight = 36.0;
+    public const double NotifyHudWidth = 342.0;
+    public const double NotifyHudHeight = 52.0;
+    public const double NotifyHudCornerRadius = 18.0;
 
     public const double ExpandedWidth = 544.0;
     public const double ExpandedHeight = 288.0;

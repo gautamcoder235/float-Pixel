@@ -29,7 +29,11 @@ public sealed record SystemControlSnapshot(
     IReadOnlyList<AudioDeviceInfo> InputDevices,
     int? BatteryPercent = null,
     bool IsCharging = false,
-    int? EstimatedMinutes = null);
+    int? EstimatedMinutes = null,
+    string ConnectedBluetoothName = "",
+    bool NightLightOn = false,
+    int NightLightStrength = 48,
+    bool NightLightSupported = false);
 
 public sealed class SystemControlService
 {
@@ -97,6 +101,8 @@ public sealed class SystemControlService
         var outputs = EnumerateAudioDevices(eDataFlow.eRender);
         var inputs = EnumerateAudioDevices(eDataFlow.eCapture);
         var (batPct, charging, estMin) = ReadBatteryStatus();
+        string btConnected = btOn ? (WindowsRadioControlHelper.ReadConnectedBluetoothName() ?? string.Empty) : string.Empty;
+        var night = WindowsRadioControlHelper.ReadNightLightState();
 
         return new SystemControlSnapshot(
             vol, muted, micMuted,
@@ -106,8 +112,33 @@ public sealed class SystemControlService
             powerMode,
             speakerName,
             outputs, inputs,
-            batPct, charging, estMin);
+            batPct, charging, estMin,
+            btConnected,
+            night.IsOn,
+            night.StrengthPercent,
+            night.IsSupported);
     }
+
+    public Task<IReadOnlyList<WifiNetworkInfo>> ScanWifiNetworksAsync(bool forceScan = true)
+        => WindowsRadioControlHelper.ScanWifiNetworksAsync(forceScan);
+
+    public Task<bool> ConnectWifiAsync(string ssid, string? passphrase = null)
+        => WindowsRadioControlHelper.ConnectWifiAsync(ssid, passphrase);
+
+    public Task<bool> DisconnectWifiAsync()
+        => WindowsRadioControlHelper.DisconnectWifiAsync();
+
+    public Task<IReadOnlyList<BluetoothDeviceItem>> ListBluetoothDevicesAsync(bool includeDiscoverable = false)
+        => WindowsRadioControlHelper.ListBluetoothDevicesAsync(includeDiscoverable);
+
+    public Task<bool> SetBluetoothDeviceConnectedAsync(BluetoothDeviceItem device, bool connect)
+        => WindowsRadioControlHelper.SetBluetoothDeviceConnectedAsync(device, connect);
+
+    public bool ToggleNightLight() => WindowsRadioControlHelper.ToggleNightLight();
+
+    public bool SetNightLightEnabled(bool enable) => WindowsRadioControlHelper.SetNightLightEnabled(enable);
+
+    public bool SetNightLightStrength(int strengthPercent) => WindowsRadioControlHelper.SetNightLightStrength(strengthPercent);
 
     public bool SetDefaultOutputDevice(string deviceId)
     {
@@ -336,7 +367,13 @@ public sealed class SystemControlService
             if (wifiRadio is not null)
             {
                 wifiOn = wifiRadio.State == RadioState.On;
-                wifiName = wifiOn ? "On" : "Off";
+                wifiName = wifiOn
+                    ? (WindowsRadioControlHelper.GetConnectedWifiSsid() ?? "Not connected")
+                    : "Off";
+            }
+            else if (wifiOn)
+            {
+                wifiName = WindowsRadioControlHelper.GetConnectedWifiSsid() ?? "On";
             }
             var btRadio = radios.FirstOrDefault(r => r.Kind == RadioKind.Bluetooth);
             if (btRadio is not null)

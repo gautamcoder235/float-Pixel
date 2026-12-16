@@ -64,7 +64,10 @@
                 </Border>
             </Grid>
 
-            <!-- SLIM STRIP WHEN COVERED (IslandMode.Slim) -->
+            <!-- FULL-BLEED NOTIFICATION TINT BACKDROP (clipped tightly inside capsule curve) -->
+            <Grid x:Name="HudNotifyTintBackdrop" Visibility="Hidden" Opacity="0" IsHitTestVisible="False">
+                <Border x:Name="HudNotifyTintFill"/>
+            </Grid>
             <Border x:Name="SlimStripView"
                     Visibility="Hidden"
                     IsHitTestVisible="False"
@@ -76,31 +79,108 @@
                     MouseLeftButtonUp="CompactView_Click"/>
 
             <!-- TRANSIENT HUD PILL (IslandMode.Hud / HudKind) -->
-            <Grid x:Name="HudView" Visibility="Hidden" IsHitTestVisible="False" Opacity="0" Height="26" Width="236" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+            <Grid x:Name="HudView" Visibility="Hidden" IsHitTestVisible="False" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform>
                     <TransformGroup>
                         <ScaleTransform x:Name="HudViewScale" ScaleX="1" ScaleY="1"/>
                         <TranslateTransform x:Name="HudViewTranslate" Y="0"/>
                     </TransformGroup>
                 </Grid.RenderTransform>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Path x:Name="HudIconPath" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource ActiveAccentBrush}" StrokeThickness="1.8"
-                      Margin="0,0,8,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.2" Data="{StaticResource Lucide_Bell}">
-                    <Path.RenderTransform>
-                        <TransformGroup>
-                            <ScaleTransform x:Name="HudIconScale" ScaleX="1" ScaleY="1"/>
-                            <RotateTransform x:Name="HudIconRotate" Angle="0"/>
-                        </TransformGroup>
-                    </Path.RenderTransform>
-                </Path>
-                <TextBlock x:Name="HudLabelText" Grid.Column="1" Text="Float Pixel" Foreground="{StaticResource TextPrimaryBrush}"
-                           FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBase}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock x:Name="HudValueText" Grid.Column="2" Text="" Foreground="{StaticResource TextMutedBrush}"
-                           FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeSm}" MaxWidth="136" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center"/>
+
+                <!-- Standard System HUD (Volume / Brightness / Copy / Device) -->
+                <Grid x:Name="HudStandardView" Height="26" Width="236" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Path x:Name="HudIconPath" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource ActiveAccentBrush}" StrokeThickness="1.8"
+                          Margin="0,0,8,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.2" Data="{StaticResource Lucide_Bell}">
+                        <Path.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="HudIconScale" ScaleX="1" ScaleY="1"/>
+                                <RotateTransform x:Name="HudIconRotate" Angle="0"/>
+                            </TransformGroup>
+                        </Path.RenderTransform>
+                    </Path>
+                    <TextBlock x:Name="HudLabelText" Grid.Column="1" Text="Float Pixel" Foreground="{StaticResource TextPrimaryBrush}"
+                               FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBase}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="HudValueText" Grid.Column="2" Text="" Foreground="{StaticResource TextMutedBrush}"
+                               FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeSm}" MaxWidth="136" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+
+                <!-- Minimized Notification Capsule (Icon Left, App Top, Content Bottom, Click Opens App) -->
+                <Grid x:Name="HudNotifyView"
+                      Visibility="Collapsed"
+                      Height="42"
+                      Width="318"
+                      Margin="12,4"
+                      Background="Transparent"
+                      Cursor="Hand"
+                      MouseLeftButtonUp="HudNotifyView_Click">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border x:Name="HudNotifyIconBg"
+                            Width="32" Height="32"
+                            CornerRadius="9"
+                            ClipToBounds="True"
+                            Background="#24FFFFFF"
+                            BorderBrush="#36FFFFFF"
+                            BorderThickness="1"
+                            Margin="0,0,10,0"
+                            VerticalAlignment="Center"
+                            RenderTransformOrigin="0.5,0.2">
+                        <Border.RenderTransform>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="HudNotifyIconScale" ScaleX="1" ScaleY="1"/>
+                                <RotateTransform x:Name="HudNotifyIconRotate" Angle="0"/>
+                            </TransformGroup>
+                        </Border.RenderTransform>
+                        <Grid>
+                            <Image x:Name="HudNotifyIconImg"
+                                   Width="30" Height="30"
+                                   Stretch="UniformToFill"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   Visibility="Collapsed"/>
+                            <Path x:Name="HudNotifyVectorPath"
+                                  Width="16" Height="16"
+                                  Stretch="Uniform"
+                                  Fill="#FFFFFF"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Visibility="Collapsed"/>
+                            <TextBlock x:Name="HudNotifyMonogram"
+                                       Text="N"
+                                       Foreground="#FFFFFF"
+                                       FontFamily="{DynamicResource ActiveUiFont}"
+                                       FontWeight="Bold"
+                                       FontSize="14"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Visibility="Collapsed"/>
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="HudNotifyAppText"
+                                   Text="Float Pixel"
+                                   Foreground="#FFFFFF"
+                                   FontFamily="{DynamicResource ActiveUiFont}"
+                                   FontWeight="SemiBold"
+                                   FontSize="11.5"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="HudNotifyContentText"
+                                   Text="Notification"
+                                   Foreground="#E6E6EE"
+                                   FontFamily="{DynamicResource ActiveUiFont}"
+                                   FontSize="11"
+                                   Margin="0,1,0,0"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                </Grid>
             </Grid>
 
             <!-- COMPACT PILL VIEW (IslandMode.Compact) -->
@@ -392,26 +472,35 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="22" Height="22"
-                            CornerRadius="{DynamicResource RadiusPill}"
+                    <Border x:Name="ExpandedToastIconBg"
+                            Width="26" Height="26"
+                            CornerRadius="8"
+                            ClipToBounds="True"
                             Background="{DynamicResource PillBgBrush}"
                             BorderBrush="{DynamicResource SurfaceSubtleBorderBrush}"
                             BorderThickness="1"
                             Margin="0,0,8,0"
                             VerticalAlignment="Center">
-                        <Path x:Name="ExpandedToastIconPath"
-                              Width="12" Height="12"
-                              Stretch="Uniform"
-                              Stroke="{DynamicResource ActiveAccentBrush}"
-                              StrokeThickness="1.8"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              RenderTransformOrigin="0.5,0.2"
-                              Data="{StaticResource Lucide_Bell}">
-                            <Path.RenderTransform>
+                        <Grid RenderTransformOrigin="0.5,0.2">
+                            <Grid.RenderTransform>
                                 <RotateTransform x:Name="ExpandedToastIconRotate" Angle="0"/>
-                            </Path.RenderTransform>
-                        </Path>
+                            </Grid.RenderTransform>
+                            <Image x:Name="ExpandedToastIconImg"
+                                   Width="24" Height="24"
+                                   Stretch="UniformToFill"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   Visibility="Collapsed"/>
+                            <Path x:Name="ExpandedToastIconPath"
+                                  Width="13" Height="13"
+                                  Stretch="Uniform"
+                                  Stroke="{DynamicResource ActiveAccentBrush}"
+                                  StrokeThickness="1.8"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"
+                                  Data="{StaticResource Lucide_Bell}"/>
+                        </Grid>
                     </Border>
                     <Border Grid.Column="1"
                             Background="{DynamicResource PillBgBrush}"

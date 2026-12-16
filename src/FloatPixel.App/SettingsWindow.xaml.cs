@@ -1037,8 +1037,9 @@ public partial class SettingsWindow : Window
         PreviewTrackArtist.Text = track.Artist;
 
         int elapsedSec = (int)Math.Round(track.DurationSec * _previewProgress);
+        int remainingSec = Math.Max(0, track.DurationSec - elapsedSec);
         PreviewElapsedText.Text = $"{elapsedSec / 60}:{elapsedSec % 60:D2}";
-        PreviewDurationText.Text = $"{track.DurationSec / 60}:{track.DurationSec % 60:D2}";
+        PreviewDurationText.Text = $"-{remainingSec / 60}:{remainingSec % 60:D2}";
 
         string iconKey = _previewIsPlaying ? "Lucide_Pause" : "Lucide_Play";
         if (System.Windows.Application.Current.TryFindResource(iconKey) is Geometry geo)
@@ -1046,14 +1047,50 @@ public partial class SettingsWindow : Window
             PreviewPlayPauseIcon.Data = geo;
         }
 
-        double trackWidth = PreviewProgressHit.ActualWidth > 4 ? PreviewProgressHit.ActualWidth : 284;
+        double trackWidth = PreviewProgressHit.ActualWidth > 4 ? PreviewProgressHit.ActualWidth : 416;
         double fillW = Math.Clamp(_previewProgress * trackWidth, 0, trackWidth);
         PreviewProgressFill.Width = fillW;
-        double dotOffset = Math.Clamp(fillW - 4, 0, Math.Max(0, trackWidth - 8));
+        double dotOffset = Math.Clamp(fillW - 1.5, 0, Math.Max(0, trackWidth - 3));
         PreviewProgressDot.Margin = new Thickness(dotOffset, 0, 0, 0);
 
-        double volTrackW = PreviewVolumeHit.ActualWidth > 4 ? PreviewVolumeHit.ActualWidth : 46;
+        UpdatePreviewDotsVisual(trackWidth);
+
+        double volTrackW = PreviewVolumeHit.ActualWidth > 4 ? PreviewVolumeHit.ActualWidth : 68;
         PreviewVolumeFill.Width = Math.Clamp(_previewVolume * volTrackW, 0, volTrackW);
+    }
+
+    private void UpdatePreviewDotsVisual(double trackWidth)
+    {
+        const int dotCount = 46;
+        double spacing = Math.Max(1.0, (trackWidth - dotCount * 3.0) / Math.Max(1, dotCount - 1));
+        if (PreviewDotsPanel.Children.Count != dotCount)
+        {
+            PreviewDotsPanel.Children.Clear();
+            for (int i = 0; i < dotCount; i++)
+            {
+                PreviewDotsPanel.Children.Add(new Border
+                {
+                    Width = 3,
+                    Height = 3,
+                    CornerRadius = new CornerRadius(1),
+                    Margin = new Thickness(0, 0, i < dotCount - 1 ? spacing : 0, 0)
+                });
+            }
+        }
+
+        int litCount = (int)Math.Round(_previewProgress * dotCount);
+        for (int i = 0; i < dotCount; i++)
+        {
+            if (PreviewDotsPanel.Children[i] is Border dot)
+            {
+                bool lit = i <= litCount;
+                dot.Background = CreateFrozenBrush(lit ? (byte)0xEA : (byte)0x48, 0xFF, lit ? (byte)0xDC : (byte)0xEE, lit ? (byte)0xD2 : (byte)0xE8);
+                if (i < dotCount - 1 && Math.Abs(dot.Margin.Right - spacing) > 0.25)
+                {
+                    dot.Margin = new Thickness(0, 0, spacing, 0);
+                }
+            }
+        }
     }
 
     private void UpdateLivePreview(bool snapMorph = false)
@@ -1068,7 +1105,7 @@ public partial class SettingsWindow : Window
             nameof(IslandPosition.Right) => System.Windows.HorizontalAlignment.Right,
             _ => System.Windows.HorizontalAlignment.Center
         };
-        double topGap = isNotch ? 0 : Math.Clamp(_settings.TopGapDip, 0, 12);
+        double topGap = isNotch ? 0 : Math.Max(8, Math.Clamp(_settings.TopGapDip, 0, 14));
         double sideMargin = _settings.Position is nameof(IslandPosition.Left) or nameof(IslandPosition.Right) ? 16 : 0;
         PreviewHalo.Margin = new Thickness(sideMargin, topGap, sideMargin, 0);
         PreviewHalo.Padding = isNotch ? new Thickness(3, 0, 3, 3) : new Thickness(3);
@@ -1221,20 +1258,22 @@ public partial class SettingsWindow : Window
         double normalCompactW = Math.Clamp(Math.Ceiling(PreviewCompactView.DesiredSize.Width) + 22.0, 216.0, 340.0);
         double compactW = normalCompactW + (248.0 - normalCompactW) * u;
 
-        double w = compactW + (396.0 - compactW) * e;
-        double h = 36.0 + (132.0 - 36.0) * e;
+        double w = compactW + (444.0 - compactW) * e;
+        double h = 36.0 + (158.0 - 36.0) * e;
         double rFactor = Math.Clamp(_settings.CornerRoundness, 0, 100) / 100.0;
-        double r = (18.0 + (22.0 - 18.0) * e) * rFactor;
+        double r = (18.0 + (24.0 - 18.0) * e) * rFactor;
 
         bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
+        double innerR = Math.Max(0, r - 1.0);
         PreviewShell.Width = Math.Max(12, w);
         PreviewShell.Height = Math.Max(8, h);
         PreviewShell.CornerRadius = isNotch ? new CornerRadius(0, 0, r, r) : new CornerRadius(r);
+        PreviewExpandedAmbientBg.CornerRadius = isNotch ? new CornerRadius(0, 0, innerR, innerR) : new CornerRadius(innerR);
         PreviewHalo.CornerRadius = isNotch ? new CornerRadius(0, 0, r + 3, r + 3) : new CornerRadius(r + 3);
 
         double sPct = _previewMode == "expanded" ? _settings.OpenSize : _settings.Size;
         double s = Math.Clamp(sPct, 75, 150) / 100.0;
-        double previewCap = _previewMode == "expanded" ? Math.Min(s, 1.04) : Math.Min(s, 1.25);
+        double previewCap = _previewMode == "expanded" ? Math.Min(s, 0.96) : Math.Min(s, 1.25);
         PreviewScaleTransform.ScaleX = previewCap;
         PreviewScaleTransform.ScaleY = previewCap;
 
@@ -1253,6 +1292,9 @@ public partial class SettingsWindow : Window
         double expOp = Math.Clamp((e - 0.10) / 0.68, 0.0, 1.0);
         PreviewExpandedView.Opacity = expOp;
         PreviewExpandedView.Visibility = (expOp > 0.01 || e > 0.01) ? Visibility.Visible : Visibility.Hidden;
+        PreviewExpandedAmbientBg.Opacity = expOp;
+        PreviewExpandedAmbientBg.Visibility = expOp > 0.01 ? Visibility.Visible : Visibility.Hidden;
+        PreviewLeftMiniSilhouette.Opacity = 0.34 * expOp;
     }
 
     private void TriggerPreviewNotificationHud()
