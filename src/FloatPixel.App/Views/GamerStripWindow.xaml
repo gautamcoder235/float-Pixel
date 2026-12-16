@@ -14,10 +14,19 @@
         Focusable="False"
         FontFamily="{DynamicResource ActiveUiFont}">
 
-    <Border Background="#28000000"
+    <Border x:Name="StripRoot"
+            Background="#28000000"
             CornerRadius="19"
             Padding="3"
-            Margin="3">
+            Margin="3"
+            Opacity="0"
+            RenderTransformOrigin="0.5,0">
+        <Border.RenderTransform>
+            <TransformGroup>
+                <ScaleTransform x:Name="StripScale" ScaleX="1" ScaleY="1"/>
+                <TranslateTransform x:Name="StripTranslate" Y="0"/>
+            </TransformGroup>
+        </Border.RenderTransform>
         <Border x:Name="StripShell"
                 Background="{DynamicResource IslandSurfaceBrush}"
                 BorderBrush="{DynamicResource IslandBorderBrush}"

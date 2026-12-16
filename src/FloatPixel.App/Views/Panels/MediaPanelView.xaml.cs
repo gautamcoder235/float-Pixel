@@ -4,6 +4,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Services;
+using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 using UserControl = System.Windows.Controls.UserControl;
 
@@ -13,6 +14,8 @@ public partial class MediaPanelView : UserControl
 {
     private readonly List<Border> _dots = new();
     private bool _suppressVolumeEvent;
+    private bool _isDraggingVolume;
+    private DateTimeOffset _lastVolumeDragUtc = DateTimeOffset.MinValue;
     private bool _showLyricsInfo;
     private bool _isScrubbing;
     private bool _isMuted;
@@ -20,6 +23,8 @@ public partial class MediaPanelView : UserControl
     private LocalizationService? _lastLoc;
     private string? _lastActiveLyricLine;
     private string? _lastLyricsStatusKey;
+    private string? _lastTrackSignature;
+    private ImageSource? _lastAlbumArt;
 
     public event EventHandler? PreviousClicked;
     public event EventHandler? PlayPauseClicked;
@@ -33,6 +38,27 @@ public partial class MediaPanelView : UserControl
     {
         InitializeComponent();
         BuildDotBar();
+        IsVisibleChanged += OnVisibilityChanged;
+    }
+
+    private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (Content is Grid outerGrid && outerGrid.Children.Count > 0 && outerGrid.Children[0] is Grid innerGrid)
+        {
+            if (e.NewValue is true)
+            {
+                SmoothReveal.StaggerChildren(innerGrid, stepMs: 22, maxTotalStaggerMs: 88, durationMs: 220, offsetY: 9.0, startScale: 0.97);
+            }
+            else
+            {
+                SmoothReveal.SnapChildren(innerGrid);
+                if (!_showLyricsInfo && LyricsBanner.Visibility == Visibility.Visible)
+                {
+                    SmoothReveal.SnapVisible(LyricsBanner);
+                    LyricsBanner.Visibility = Visibility.Collapsed;
+                }
+            }
+        }
     }
 
     private void BuildDotBar()
@@ -61,6 +87,10 @@ public partial class MediaPanelView : UserControl
 
     public void UpdateVolume(int percent)
     {
+        if (_isDraggingVolume || (DateTimeOffset.UtcNow - _lastVolumeDragUtc).TotalMilliseconds < 650)
+        {
+            return;
+        }
         _suppressVolumeEvent = true;
         MusicVolumeSlider.Value = percent;
         _suppressVolumeEvent = false;
@@ -80,21 +110,36 @@ public partial class MediaPanelView : UserControl
 
         if (!string.IsNullOrWhiteSpace(activeLine))
         {
+            bool lineChanged = !string.Equals(LyricsActiveText.Text, activeLine, StringComparison.Ordinal);
+            bool wasVisible = LyricsActiveText.Visibility == Visibility.Visible;
             LyricsActiveText.Text = activeLine;
-            LyricsActiveText.Visibility = Visibility.Visible;
+            if (!wasVisible)
+            {
+                SmoothReveal.ShowAnimated(LyricsActiveText, 180, offsetY: 5.0, startScale: 0.98, allowHitTest: false);
+            }
+            else if (lineChanged && IsVisible && IsLoaded)
+            {
+                SmoothReveal.Reveal(LyricsActiveText, 0, 170, offsetY: 5.0, startScale: 1.0);
+            }
             LyricsStatusText.Visibility = Visibility.Collapsed;
             LyricsLinesList.Visibility = Visibility.Collapsed;
             if (_showLyricsInfo)
             {
                 LyricsStatusText.Text = activeLine;
                 LyricsStatusText.Visibility = Visibility.Visible;
-                LyricsBanner.Visibility = Visibility.Visible;
+                if (LyricsBanner.Visibility != Visibility.Visible)
+                {
+                    SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
+                }
             }
             return;
         }
 
         LyricsActiveText.Text = string.Empty;
-        LyricsActiveText.Visibility = Visibility.Collapsed;
+        if (LyricsActiveText.Visibility == Visibility.Visible)
+        {
+            SmoothReveal.HideAnimated(LyricsActiveText, 140, offsetY: 4.0, endScale: 0.98);
+        }
 
         if (!string.IsNullOrWhiteSpace(statusKey))
         {
@@ -102,11 +147,18 @@ public partial class MediaPanelView : UserControl
             LyricsStatusText.Text = resolved;
             LyricsStatusText.Visibility = Visibility.Visible;
             LyricsLinesList.Visibility = Visibility.Collapsed;
-            LyricsBanner.Visibility = _showLyricsInfo ? Visibility.Visible : Visibility.Collapsed;
+            if (_showLyricsInfo && LyricsBanner.Visibility != Visibility.Visible)
+            {
+                SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
+            }
+            else if (!_showLyricsInfo && LyricsBanner.Visibility == Visibility.Visible)
+            {
+                SmoothReveal.HideAnimated(LyricsBanner, 160, offsetY: 4.0, endScale: 0.97);
+            }
         }
-        else if (LyricsLinesList.Items.Count == 0)
+        else if (LyricsLinesList.Items.Count == 0 && LyricsBanner.Visibility == Visibility.Visible)
         {
-            LyricsBanner.Visibility = Visibility.Collapsed;
+            SmoothReveal.HideAnimated(LyricsBanner, 160, offsetY: 4.0, endScale: 0.97);
         }
     }
 
@@ -117,10 +169,17 @@ public partial class MediaPanelView : UserControl
         {
             LyricsActiveText.Visibility = Visibility.Collapsed;
             LyricsStatusText.Visibility = Visibility.Collapsed;
-            LyricsLinesList.Visibility = Visibility.Visible;
-            if (_showLyricsInfo)
+            if (LyricsLinesList.Visibility != Visibility.Visible)
             {
-                LyricsBanner.Visibility = Visibility.Visible;
+                SmoothReveal.ShowAnimated(LyricsLinesList, 200, offsetY: 6.0, startScale: 0.98);
+            }
+            else if (IsVisible && IsLoaded)
+            {
+                SmoothReveal.FadeIn(LyricsLinesList, 0, 180);
+            }
+            if (_showLyricsInfo && LyricsBanner.Visibility != Visibility.Visible)
+            {
+                SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
             }
         }
         else
@@ -137,7 +196,12 @@ public partial class MediaPanelView : UserControl
         LyricsBtn.ToolTip = loc.T("Lyrics");
         MusicMuteBtn.ToolTip = loc.T(_isMuted ? "Muted" : "Mute");
 
-        if (media.HasSession && !string.IsNullOrWhiteSpace(media.Title))
+        bool hasTrack = media.HasSession && !string.IsNullOrWhiteSpace(media.Title);
+        string trackSig = hasTrack ? $"{media.Title}|{media.Artist}" : "__none__";
+        bool trackChanged = _lastTrackSignature is not null && !string.Equals(_lastTrackSignature, trackSig, StringComparison.Ordinal);
+        _lastTrackSignature = trackSig;
+
+        if (hasTrack)
         {
             MediaTitleText.Text = media.Title;
             MediaArtistText.Text = string.IsNullOrWhiteSpace(media.Artist) ? media.SourceApp : media.Artist;
@@ -145,9 +209,21 @@ public partial class MediaPanelView : UserControl
             MediaArtistText.Foreground = albumTint ?? (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
             MediaBadgeBox.Background = albumTint ?? (Brush)System.Windows.Application.Current.FindResource("MediaDefaultBadgeBrush");
 
-            if (albumArt is not null)
+            if (albumArt is not null && !ReferenceEquals(albumArt, _lastAlbumArt))
             {
+                bool hadArt = _lastAlbumArt is not null;
+                _lastAlbumArt = albumArt;
                 MediaAlbumImg.Source = albumArt;
+                if (hadArt && IsVisible && IsLoaded)
+                {
+                    SmoothReveal.PulseImageChange(MediaAlbumImg, 230);
+                }
+            }
+
+            if (trackChanged && IsVisible && IsLoaded)
+            {
+                SmoothReveal.Reveal(MediaTitleText, 0, 190, offsetY: 6.0, startScale: 1.0);
+                SmoothReveal.Reveal(MediaArtistText, 24, 190, offsetY: 6.0, startScale: 1.0);
             }
 
             if (!_isScrubbing)
@@ -176,6 +252,11 @@ public partial class MediaPanelView : UserControl
             MediaArtistText.Text = loc.T("Play a song and its lyrics show up here.");
             MediaPlayPauseIcon.Data = (Geometry)System.Windows.Application.Current.FindResource("Lucide_Play");
             MediaArtistText.Foreground = (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
+            if (trackChanged && IsVisible && IsLoaded)
+            {
+                SmoothReveal.Reveal(MediaTitleText, 0, 190, offsetY: 6.0, startScale: 1.0);
+                SmoothReveal.Reveal(MediaArtistText, 24, 190, offsetY: 6.0, startScale: 1.0);
+            }
             if (!_isScrubbing)
             {
                 UpdateDotProgress(0, activeBrush);
@@ -274,18 +355,31 @@ public partial class MediaPanelView : UserControl
                 LyricsStatusText.Text = _lastLoc?.T("Lyrics are off") ?? "Lyrics are off";
                 LyricsStatusText.Visibility = Visibility.Visible;
             }
-            LyricsBanner.Visibility = Visibility.Visible;
+            SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
         }
         else
         {
-            LyricsBanner.Visibility = Visibility.Collapsed;
+            SmoothReveal.HideAnimated(LyricsBanner, 160, offsetY: 4.0, endScale: 0.97);
         }
         LyricsToggled?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void MusicVolumeSlider_DragStart(object sender, MouseButtonEventArgs e)
+    {
+        _isDraggingVolume = true;
+        _lastVolumeDragUtc = DateTimeOffset.UtcNow;
+    }
+
+    private void MusicVolumeSlider_DragEnd(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _isDraggingVolume = false;
+        _lastVolumeDragUtc = DateTimeOffset.UtcNow;
     }
 
     private void MusicVolumeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (_suppressVolumeEvent) return;
+        _lastVolumeDragUtc = DateTimeOffset.UtcNow;
         VolumeChanged?.Invoke(this, (int)e.NewValue);
     }
 }

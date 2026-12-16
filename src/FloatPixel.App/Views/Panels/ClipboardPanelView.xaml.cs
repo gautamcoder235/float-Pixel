@@ -7,6 +7,7 @@ using System.Windows.Media.Imaging;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Scene;
 using FloatPixel.Core.Services;
+using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 using Orientation = System.Windows.Controls.Orientation;
 using UserControl = System.Windows.Controls.UserControl;
@@ -24,6 +25,7 @@ public partial class ClipboardPanelView : UserControl
     private ClipboardHistoryService? _lastClipboard;
     private string _lastFilter = "All";
     private LocalizationService? _lastLoc;
+    private string _lastRenderSignature = string.Empty;
 
     public event EventHandler<string>? FilterChanged;
     public event EventHandler? ClearClicked;
@@ -36,6 +38,28 @@ public partial class ClipboardPanelView : UserControl
     public ClipboardPanelView()
     {
         InitializeComponent();
+        IsVisibleChanged += OnVisibilityChanged;
+    }
+
+    private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            if (ClipboardCardsPanel.Children.Count > 0)
+            {
+                SmoothReveal.StaggerChildren(
+                    ClipboardCardsPanel,
+                    stepMs: 14,
+                    maxTotalStaggerMs: 155,
+                    durationMs: 210,
+                    offsetY: 10.0,
+                    startScale: 0.96);
+            }
+        }
+        else
+        {
+            SmoothReveal.SnapChildren(ClipboardCardsPanel);
+        }
     }
 
     public void Refresh(ClipboardHistoryService clipboard, ClipFilter filter, LocalizationService loc, bool clipboardList = false)
@@ -72,9 +96,18 @@ public partial class ClipboardPanelView : UserControl
         SetPillStyle(ClipFilterPinned, filter == "Pinned");
         SetPillStyle(ClipFilterSnippets, filter == "Snippets");
 
-        ClipboardCardsPanel.Children.Clear();
-        int takeCount = _isListLayout ? 12 : 6;
+        int takeCount = _isListLayout ? 24 : 24;
         var items = FilterItems(clipboard, filter).Take(takeCount).ToList();
+        string renderSig = $"{filter}|{_isListLayout}|{string.Join(",", items.Select(x => $"{x.Id}:{(x.IsPinned ? 1 : 0)}"))}";
+        bool listChanged = !string.Equals(renderSig, _lastRenderSignature, StringComparison.Ordinal);
+        _lastRenderSignature = renderSig;
+
+        if (!listChanged && ClipboardCardsPanel.Children.Count > 0 && IsVisible && IsLoaded)
+        {
+            return;
+        }
+
+        ClipboardCardsPanel.Children.Clear();
 
         var subtleBrush = (Brush)System.Windows.Application.Current.FindResource("TextSubtleBrush");
         var mutedBrush = (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
@@ -102,13 +135,18 @@ public partial class ClipboardPanelView : UserControl
                 _ => "Nothing yet"
             };
 
-            ClipboardCardsPanel.Children.Add(new TextBlock
+            var emptyBlock = new TextBlock
             {
                 Text = loc.T(emptyKey),
                 Foreground = subtleBrush,
                 FontSize = (double)System.Windows.Application.Current.FindResource("FontSizeMd"),
                 Margin = new Thickness(4, 30, 4, 0)
-            });
+            };
+            ClipboardCardsPanel.Children.Add(emptyBlock);
+            if (IsVisible && IsLoaded && listChanged)
+            {
+                SmoothReveal.Reveal(emptyBlock, 0, 200, offsetY: 8.0, startScale: 0.98);
+            }
             return;
         }
 
@@ -138,6 +176,17 @@ public partial class ClipboardPanelView : UserControl
                 ClipboardCardsPanel.Children.Add(BuildCard(
                     item, pinned, kindGeo, kindText, imgHeaderBg, txtHeaderBg, imgAccent, mutedBrush, secondaryBrush, subtleBrush, accentBrush, cardBg, closeGeo, iconBtnStyle, loc));
             }
+        }
+
+        if (IsVisible && IsLoaded && listChanged)
+        {
+            SmoothReveal.StaggerChildren(
+                ClipboardCardsPanel,
+                stepMs: 14,
+                maxTotalStaggerMs: 155,
+                durationMs: 210,
+                offsetY: 10.0,
+                startScale: 0.96);
         }
     }
 
@@ -241,11 +290,27 @@ public partial class ClipboardPanelView : UserControl
             var img = new System.Windows.Controls.Image
             {
                 Source = LoadBitmap(File.ReadAllBytes(item.ImagePath)),
-                Stretch = Stretch.UniformToFill,
-                Margin = new Thickness(4)
+                Stretch = Stretch.UniformToFill
             };
-            Grid.SetRow(img, 1);
-            grid.Children.Add(img);
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            var imgFrame = new Border
+            {
+                Margin = new Thickness(5),
+                CornerRadius = new CornerRadius(10),
+                ClipToBounds = true,
+                Child = img
+            };
+            imgFrame.SizeChanged += (s, _) =>
+            {
+                if (s is Border b && b.ActualWidth > 0 && b.ActualHeight > 0)
+                {
+                    var g = new RectangleGeometry(new Rect(0, 0, b.ActualWidth, b.ActualHeight), 10, 10);
+                    g.Freeze();
+                    b.Clip = g;
+                }
+            };
+            Grid.SetRow(imgFrame, 1);
+            grid.Children.Add(imgFrame);
         }
         else
         {

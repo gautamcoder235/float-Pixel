@@ -49,10 +49,19 @@
                     SnapsToDevicePixels="False"
                     UseLayoutRounding="False">
         <Grid>
-            <!-- FULL-BLEED AMBIENT ALBUM BACKDROP (fills 100% of capsule pixels on Music tab) -->
+            <!-- FULL-BLEED AMBIENT ALBUM BACKDROP (clipped tightly inside capsule curve) -->
             <Grid x:Name="IslandAmbientBackdrop" Visibility="Hidden" Opacity="0" IsHitTestVisible="False">
-                <Image x:Name="IslandAmbientArtImg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0.55"/>
-                <Border Background="#640A0A0E"/>
+                <Image x:Name="IslandAmbientArtImg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0.58"/>
+                <Border x:Name="IslandAmbientColorTint" Opacity="0.45"/>
+                <Border>
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#480A0A0E" Offset="0"/>
+                            <GradientStop Color="#7209090D" Offset="0.65"/>
+                            <GradientStop Color="#9608080C" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                </Border>
             </Grid>
 
             <!-- SLIM STRIP WHEN COVERED (IslandMode.Slim) -->
@@ -67,22 +76,35 @@
                     MouseLeftButtonUp="CompactView_Click"/>
 
             <!-- TRANSIENT HUD PILL (IslandMode.Hud / HudKind) -->
-            <Grid x:Name="HudView" Visibility="Hidden" IsHitTestVisible="False" Opacity="0" Height="26" Width="236" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Grid x:Name="HudView" Visibility="Hidden" IsHitTestVisible="False" Opacity="0" Height="26" Width="236" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="HudViewScale" ScaleX="1" ScaleY="1"/>
+                        <TranslateTransform x:Name="HudViewTranslate" Y="0"/>
+                    </TransformGroup>
+                </Grid.RenderTransform>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <Path x:Name="HudIconPath" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource ActiveAccentBrush}" StrokeThickness="1.8"
-                      Margin="0,0,8,0" VerticalAlignment="Center" Data="{StaticResource Lucide_Bell}"/>
+                      Margin="0,0,8,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.2" Data="{StaticResource Lucide_Bell}">
+                    <Path.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="HudIconScale" ScaleX="1" ScaleY="1"/>
+                            <RotateTransform x:Name="HudIconRotate" Angle="0"/>
+                        </TransformGroup>
+                    </Path.RenderTransform>
+                </Path>
                 <TextBlock x:Name="HudLabelText" Grid.Column="1" Text="Float Pixel" Foreground="{StaticResource TextPrimaryBrush}"
-                           FontWeight="SemiBold" FontSize="{StaticResource FontSizeBase}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                           FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeBase}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                 <TextBlock x:Name="HudValueText" Grid.Column="2" Text="" Foreground="{StaticResource TextMutedBrush}"
-                           FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeSm}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                           FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeSm}" MaxWidth="136" TextTrimming="CharacterEllipsis" Margin="10,0,0,0" VerticalAlignment="Center"/>
             </Grid>
 
             <!-- COMPACT PILL VIEW (IslandMode.Compact) -->
-            <Grid x:Name="CompactView" Height="26" MinWidth="192" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center"
+            <Grid x:Name="CompactView" Height="26" Margin="10,4" HorizontalAlignment="Center" VerticalAlignment="Center"
                   MouseLeftButtonUp="CompactView_Click" Cursor="Hand" RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform>
                     <ScaleTransform x:Name="CompactViewScale" ScaleX="1" ScaleY="1"/>
@@ -95,8 +117,11 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border CornerRadius="6" ClipToBounds="True" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
-                    <Image x:Name="CompactArtImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill"/>
+                <Border Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <Border.Clip>
+                        <RectangleGeometry RadiusX="5.5" RadiusY="5.5" Rect="0,0,18,18"/>
+                    </Border.Clip>
+                    <Image x:Name="CompactArtImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
 
                 <TextBlock x:Name="CompactCenterText"
@@ -106,8 +131,8 @@
                            FontFamily="{DynamicResource ActiveUiFont}"
                            FontWeight="Medium"
                            FontSize="{StaticResource FontSizeBase}"
-                           MaxWidth="190"
-                           Margin="0,0,10,0"
+                           MaxWidth="136"
+                           Margin="0,0,8,0"
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"/>
 
@@ -215,7 +240,32 @@
                         </StackPanel>
                         <StackPanel Margin="1,0">
                             <Button x:Name="TabBtnNotifications" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Notifications">
-                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Bell}"/>
+                                <Grid Width="20" Height="20">
+                                    <Path x:Name="TabBellIconPath" Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Bell}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.2">
+                                        <Path.RenderTransform>
+                                            <TransformGroup>
+                                                <ScaleTransform x:Name="TabBellScale" ScaleX="1" ScaleY="1"/>
+                                                <RotateTransform x:Name="TabBellRotate" Angle="0"/>
+                                            </TransformGroup>
+                                        </Path.RenderTransform>
+                                    </Path>
+                                    <Border x:Name="NotificationsUnreadBadge"
+                                            Width="7" Height="7"
+                                            CornerRadius="{DynamicResource RadiusPill}"
+                                            Background="{DynamicResource ActiveAccentBrush}"
+                                            BorderBrush="{DynamicResource IslandSurfaceBrush}"
+                                            BorderThickness="1"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Margin="0,1,1,0"
+                                            Visibility="Collapsed"
+                                            RenderTransformOrigin="0.5,0.5"
+                                            IsHitTestVisible="False">
+                                        <Border.RenderTransform>
+                                            <ScaleTransform x:Name="NotificationsUnreadBadgeScale" ScaleX="1" ScaleY="1"/>
+                                        </Border.RenderTransform>
+                                    </Border>
+                                </Grid>
                             </Button>
                             <Border x:Name="DotNotifications" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
@@ -277,9 +327,10 @@
                         <Border Width="1" Height="14" Background="{StaticResource DividerBrush}" Margin="7,0,7,4" VerticalAlignment="Center"/>
 
                         <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnSettings" Style="{StaticResource IconTabBtnStyle}" Click="OpenSettings_Click">
+                            <Button x:Name="TabBtnSettings" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Settings">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Settings}"/>
                             </Button>
+                            <Border x:Name="DotSettings" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
                     </StackPanel>
                 </Grid>
@@ -298,8 +349,97 @@
                     <panels:DeckPanelView x:Name="PanelDeck" Visibility="Hidden" IsHitTestVisible="False"/>
                     <panels:CallPanelView x:Name="PanelCall" Visibility="Hidden" IsHitTestVisible="False"/>
                     <panels:ChatPanelView x:Name="PanelChat" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:SettingsPanelView x:Name="PanelSettings" Visibility="Hidden" IsHitTestVisible="False"/>
                 </Grid>
             </StackPanel>
+
+            <!-- EXPANDED-MODE SLIDING NOTIFICATION TOAST PILL -->
+            <Border x:Name="ExpandedToastBanner"
+                    Visibility="Collapsed"
+                    Opacity="0"
+                    IsHitTestVisible="False"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Margin="18,40,18,0"
+                    MaxWidth="460"
+                    MinWidth="240"
+                    Padding="10,6,12,6"
+                    Background="{DynamicResource CardSurfaceBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{DynamicResource RadiusPill}"
+                    Cursor="Hand"
+                    RenderTransformOrigin="0.5,0"
+                    MouseLeftButtonUp="ExpandedToastBanner_Click">
+                <Border.Effect>
+                    <DropShadowEffect Color="Black" BlurRadius="16" ShadowDepth="4" Opacity="0.55"/>
+                </Border.Effect>
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="ExpandedToastScale" ScaleX="0.96" ScaleY="0.96"/>
+                        <TranslateTransform x:Name="ExpandedToastTranslate" Y="-20"/>
+                    </TransformGroup>
+                </Border.RenderTransform>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="22" Height="22"
+                            CornerRadius="{DynamicResource RadiusPill}"
+                            Background="{DynamicResource PillBgBrush}"
+                            BorderBrush="{DynamicResource SurfaceSubtleBorderBrush}"
+                            BorderThickness="1"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center">
+                        <Path x:Name="ExpandedToastIconPath"
+                              Width="12" Height="12"
+                              Stretch="Uniform"
+                              Stroke="{DynamicResource ActiveAccentBrush}"
+                              StrokeThickness="1.8"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              RenderTransformOrigin="0.5,0.2"
+                              Data="{StaticResource Lucide_Bell}">
+                            <Path.RenderTransform>
+                                <RotateTransform x:Name="ExpandedToastIconRotate" Angle="0"/>
+                            </Path.RenderTransform>
+                        </Path>
+                    </Border>
+                    <Border Grid.Column="1"
+                            Background="{DynamicResource PillBgBrush}"
+                            CornerRadius="{DynamicResource RadiusPill}"
+                            Padding="7,2"
+                            Margin="0,0,8,0"
+                            VerticalAlignment="Center">
+                        <TextBlock x:Name="ExpandedToastAppText"
+                                   Text="Float Pixel"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   FontFamily="{DynamicResource ActiveUiFont}"
+                                   FontWeight="SemiBold"
+                                   FontSize="10.5"
+                                   MaxWidth="110"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </Border>
+                    <TextBlock x:Name="ExpandedToastBodyText"
+                               Grid.Column="2"
+                               Text="Notification"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               FontFamily="{DynamicResource ActiveUiFont}"
+                               FontWeight="Medium"
+                               FontSize="{StaticResource FontSizeBase}"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center"/>
+                    <Border Grid.Column="3"
+                            Width="6" Height="6"
+                            CornerRadius="{DynamicResource RadiusPill}"
+                            Background="{DynamicResource ActiveAccentBrush}"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
         </Grid>
             </Border>
         </Border>

@@ -9,7 +9,7 @@
         </Grid.RowDefinitions>
 
         <Grid Margin="0,2,0,8">
-            <Border x:Name="ChatStatusPill" Background="{StaticResource PillBgBrush}" CornerRadius="12" Padding="10,4" HorizontalAlignment="Left" VerticalAlignment="Center">
+            <Border x:Name="ChatStatusPill" Background="{StaticResource PillBgBrush}" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="{DynamicResource RadiusPill}" Padding="10,4" HorizontalAlignment="Left" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="ChatStatusDot" Width="6" Height="6" Fill="{StaticResource TextSubtleBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBlock x:Name="ChatStatusText" Text="Chat overlay is stopped." Foreground="{StaticResource TextMutedBrush}"
@@ -25,7 +25,7 @@
         </Grid>
 
         <StackPanel x:Name="EmptyState" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
-            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource TextSubtleBrush}" StrokeThickness="1.8" HorizontalAlignment="Center" Margin="0,0,0,10" Data="{StaticResource Lucide_Message}"/>
+            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource TextSubtleBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" Margin="0,0,0,10" Data="{StaticResource Lucide_Message}"/>
             <TextBlock x:Name="EmptyTitleText" Text="Chat" Foreground="{StaticResource TextPrimaryBrush}" FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeTitle}" HorizontalAlignment="Center"/>
             <TextBlock x:Name="EmptySubText" Text="Add your Twitch or YouTube channel in Settings, under Connections."
                        Foreground="{StaticResource TextSubtleBrush}" FontFamily="{DynamicResource ActiveUiFont}"

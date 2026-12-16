@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Settings;
+using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
 using ColorConverter = System.Windows.Media.ColorConverter;
@@ -18,10 +19,41 @@ public partial class WebPanelView : UserControl
     private NotchSettings? _settings;
     private LocalizationService? _loc;
     private Action? _onSave;
+    private string _lastPinsSignature = string.Empty;
+    private bool _isAddPinOpen;
 
     public WebPanelView()
     {
         InitializeComponent();
+        IsVisibleChanged += OnVisibilityChanged;
+    }
+
+    private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            if (WebPinsPanel.Children.Count > 0)
+            {
+                SmoothReveal.StaggerChildren(
+                    WebPinsPanel,
+                    stepMs: 18,
+                    maxTotalStaggerMs: 120,
+                    durationMs: 210,
+                    offsetY: 9.0,
+                    startScale: 0.96);
+            }
+            SmoothReveal.Reveal(WebHintText, delayMs: 55, durationMs: 200, offsetY: 6.0, startScale: 1.0);
+        }
+        else
+        {
+            SmoothReveal.SnapChildren(WebPinsPanel);
+            SmoothReveal.SnapVisible(WebHintText);
+            if (!_isAddPinOpen && AddPinBar.Visibility == Visibility.Visible)
+            {
+                SmoothReveal.SnapVisible(AddPinBar);
+                AddPinBar.Visibility = Visibility.Collapsed;
+            }
+        }
     }
 
     public void Bind(NotchSettings settings, LocalizationService loc, Action onSave)
@@ -33,6 +65,15 @@ public partial class WebPanelView : UserControl
         WebHintText.Text = loc.T("Add a site: any page, signed in, one click away.");
         AddPinConfirmBtn.Content = loc.T("Add");
         AddPinCancelBtn.Content = loc.T("Cancel");
+
+        string sig = string.Join("|", settings.WebPins.Select(p => $"{p.Name}:{p.Url}:{p.AccentHex}"));
+        bool changed = !string.Equals(sig, _lastPinsSignature, StringComparison.Ordinal);
+        if (!changed && WebPinsPanel.Children.Count > 0 && IsVisible && IsLoaded)
+        {
+            return;
+        }
+        _lastPinsSignature = sig;
+
         WebPinsPanel.Children.Clear();
 
         var mutedBrush = (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
@@ -106,11 +147,32 @@ public partial class WebPanelView : UserControl
         {
             PinNameBox.Text = string.Empty;
             PinUrlBox.Text = "https://";
-            AddPinBar.Visibility = Visibility.Visible;
-            PinUrlBox.Focus();
-            PinUrlBox.CaretIndex = PinUrlBox.Text.Length;
+            _isAddPinOpen = true;
+            SmoothReveal.ShowAnimated(AddPinBar, durationMs: 200, offsetY: 8.0, startScale: 0.97);
+            Dispatcher.InvokeAsync(() =>
+            {
+                PinUrlBox.Focus();
+                PinUrlBox.CaretIndex = PinUrlBox.Text.Length;
+            }, System.Windows.Threading.DispatcherPriority.Input);
         };
         WebPinsPanel.Children.Add(addBtn);
+
+        if (IsVisible && IsLoaded && changed)
+        {
+            SmoothReveal.StaggerChildren(
+                WebPinsPanel,
+                stepMs: 18,
+                maxTotalStaggerMs: 120,
+                durationMs: 210,
+                offsetY: 9.0,
+                startScale: 0.96);
+        }
+    }
+
+    private void CloseAddPinBar()
+    {
+        _isAddPinOpen = false;
+        SmoothReveal.HideAnimated(AddPinBar, durationMs: 160, offsetY: 6.0, endScale: 0.97);
     }
 
     private void CommitInlinePin()
@@ -120,7 +182,7 @@ public partial class WebPanelView : UserControl
         string raw = PinUrlBox.Text?.Trim() ?? string.Empty;
         if (string.IsNullOrWhiteSpace(raw) || raw == "https://")
         {
-            AddPinBar.Visibility = Visibility.Collapsed;
+            CloseAddPinBar();
             return;
         }
 
@@ -138,17 +200,14 @@ public partial class WebPanelView : UserControl
                 : PinNameBox.Text.Trim();
             _settings.WebPins.Add(new WebPinItem { Name = label, Url = uri.ToString(), AccentHex = "#1E1E26" });
             _onSave();
-            AddPinBar.Visibility = Visibility.Collapsed;
+            CloseAddPinBar();
             Bind(_settings, _loc, _onSave);
         }
     }
 
     private void AddPinConfirmBtn_Click(object sender, RoutedEventArgs e) => CommitInlinePin();
 
-    private void AddPinCancelBtn_Click(object sender, RoutedEventArgs e)
-    {
-        AddPinBar.Visibility = Visibility.Collapsed;
-    }
+    private void AddPinCancelBtn_Click(object sender, RoutedEventArgs e) => CloseAddPinBar();
 
     private void PinUrlBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -159,7 +218,7 @@ public partial class WebPanelView : UserControl
         }
         else if (e.Key == Key.Escape)
         {
-            AddPinBar.Visibility = Visibility.Collapsed;
+            CloseAddPinBar();
             e.Handled = true;
         }
     }

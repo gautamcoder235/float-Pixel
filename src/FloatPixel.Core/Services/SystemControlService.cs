@@ -172,6 +172,67 @@ public sealed class SystemControlService
         });
     }
 
+    private int _pendingBrightness = -1;
+    private int _brightnessWorkerRunning;
+    private int _pendingVolume = -1;
+    private int _volumeWorkerRunning;
+
+    public void SetBrightnessQueued(int percent)
+    {
+        Interlocked.Exchange(ref _pendingBrightness, Math.Clamp(percent, 0, 100));
+        if (Interlocked.CompareExchange(ref _brightnessWorkerRunning, 1, 0) == 0)
+        {
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        int next = Interlocked.Exchange(ref _pendingBrightness, -1);
+                        if (next < 0) break;
+                        SetBrightnessPercent(next);
+                    }
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _brightnessWorkerRunning, 0);
+                    if (Volatile.Read(ref _pendingBrightness) >= 0)
+                    {
+                        SetBrightnessQueued(Volatile.Read(ref _pendingBrightness));
+                    }
+                }
+            });
+        }
+    }
+
+    public void SetVolumeQueued(int percent)
+    {
+        Interlocked.Exchange(ref _pendingVolume, Math.Clamp(percent, 0, 100));
+        if (Interlocked.CompareExchange(ref _volumeWorkerRunning, 1, 0) == 0)
+        {
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        int next = Interlocked.Exchange(ref _pendingVolume, -1);
+                        if (next < 0) break;
+                        SetVolumePercent(next);
+                    }
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _volumeWorkerRunning, 0);
+                    if (Volatile.Read(ref _pendingVolume) >= 0)
+                    {
+                        SetVolumeQueued(Volatile.Read(ref _pendingVolume));
+                    }
+                }
+            });
+        }
+    }
+
     public void SetBrightnessPercent(int percent)
     {
         percent = Math.Clamp(percent, 0, 100);

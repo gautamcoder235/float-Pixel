@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using FloatPixel.Core.Scene;
 using FloatPixel.Core.Settings;
@@ -18,6 +19,7 @@ public sealed class ClipboardItem
     public ClipboardItemKind Kind { get; set; } = ClipboardItemKind.Text;
     public string Text { get; set; } = string.Empty;
     public string? ImagePath { get; set; }
+    public string? ImageHash { get; set; }
     public int ImageWidth { get; set; }
     public int ImageHeight { get; set; }
     public List<string>? FilePaths { get; set; }
@@ -234,6 +236,22 @@ public sealed class ClipboardHistoryService
     public bool AddImage(byte[] pngBytes, int width, int height, int maxSize, int keepHours)
     {
         if (pngBytes.Length == 0) return false;
+        string hash = Convert.ToHexString(SHA256.HashData(pngBytes));
+
+        bool wasPinned = false;
+        var existing = _items.FirstOrDefault(x => x.IsImage && string.Equals(x.ImageHash, hash, StringComparison.Ordinal));
+        if (existing is not null && !string.IsNullOrEmpty(existing.ImagePath) && File.Exists(existing.ImagePath))
+        {
+            wasPinned = existing.IsPinned;
+            _items.Remove(existing);
+            existing.IsPinned = wasPinned;
+            existing.CopiedAt = DateTimeOffset.UtcNow;
+            _items.Insert(0, existing);
+            Prune(maxSize, keepHours);
+            Save();
+            return true;
+        }
+
         Directory.CreateDirectory(_imagesDir);
         var fileName = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid().ToString("N")[..6]}.png";
         var fullPath = Path.Combine(_imagesDir, fileName);
@@ -243,6 +261,7 @@ public sealed class ClipboardHistoryService
         {
             Kind = ClipboardItemKind.Image,
             ImagePath = fullPath,
+            ImageHash = hash,
             ImageWidth = width,
             ImageHeight = height,
             CopiedAt = DateTimeOffset.UtcNow
@@ -430,8 +449,14 @@ public sealed class ClipboardHistoryService
 
     private void Save()
     {
-        Directory.CreateDirectory(SettingsStore.AppDataDirectory);
-        var json = JsonSerializer.Serialize(_items, JsonOptions);
-        File.WriteAllText(_storagePath, json);
+        try
+        {
+            Directory.CreateDirectory(SettingsStore.AppDataDirectory);
+            var json = JsonSerializer.Serialize(_items, JsonOptions);
+            var tmp = _storagePath + ".tmp";
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, _storagePath, overwrite: true);
+        }
+        catch { }
     }
 }

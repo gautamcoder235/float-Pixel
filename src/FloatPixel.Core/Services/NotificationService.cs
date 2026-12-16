@@ -8,7 +8,8 @@ public sealed record AppNotificationItem(
     string AppName,
     string Title,
     string Body,
-    DateTimeOffset ReceivedAt)
+    DateTimeOffset ReceivedAt,
+    bool IsRead = false)
 {
     public string TimeLabel => ReceivedAt.LocalDateTime.ToString("HH:mm");
 }
@@ -22,20 +23,22 @@ public sealed class NotificationService
     private UserNotificationListener? _listener;
 
     public IReadOnlyList<AppNotificationItem> Items => _items;
+    public int UnreadCount => _items.Count(static item => !item.IsRead);
 
-    public AppNotificationItem AddNotice(string appName, string title, string body)
+    public AppNotificationItem AddNotice(string appName, string title, string body, int maxCount = 30)
     {
         var item = new AppNotificationItem(
             Guid.NewGuid().ToString("N"),
             appName,
             title,
             body,
-            DateTimeOffset.UtcNow);
-        InsertItem(item);
+            DateTimeOffset.UtcNow,
+            IsRead: false);
+        InsertItem(item, maxCount);
         return item;
     }
 
-    public async Task<IReadOnlyList<AppNotificationItem>> PollOsNotificationsAsync()
+    public async Task<IReadOnlyList<AppNotificationItem>> PollOsNotificationsAsync(int maxCount = 30)
     {
         var newlyAdded = new List<AppNotificationItem>();
 
@@ -84,8 +87,9 @@ public sealed class NotificationService
                     appName,
                     string.IsNullOrWhiteSpace(title) ? appName : title,
                     body,
-                    n.CreationTime);
-                InsertItem(item);
+                    n.CreationTime,
+                    IsRead: false);
+                InsertItem(item, maxCount);
                 newlyAdded.Add(item);
             }
         }
@@ -98,13 +102,39 @@ public sealed class NotificationService
         return newlyAdded;
     }
 
-    private void InsertItem(AppNotificationItem item)
+    public bool Remove(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) return false;
+        int index = _items.FindIndex(item => string.Equals(item.Id, id, StringComparison.Ordinal));
+        if (index < 0) return false;
+        _items.RemoveAt(index);
+        return true;
+    }
+
+    public void MarkAllRead()
+    {
+        for (int i = 0; i < _items.Count; i++)
+        {
+            if (!_items[i].IsRead)
+            {
+                _items[i] = _items[i] with { IsRead = true };
+            }
+        }
+    }
+
+    public void TrimToMaxCount(int maxCount)
+    {
+        int limit = Math.Max(1, maxCount);
+        if (_items.Count > limit)
+        {
+            _items.RemoveRange(limit, _items.Count - limit);
+        }
+    }
+
+    private void InsertItem(AppNotificationItem item, int maxCount)
     {
         _items.Insert(0, item);
-        if (_items.Count > 50)
-        {
-            _items.RemoveRange(50, _items.Count - 50);
-        }
+        TrimToMaxCount(maxCount);
     }
 
     public void Clear() => _items.Clear();

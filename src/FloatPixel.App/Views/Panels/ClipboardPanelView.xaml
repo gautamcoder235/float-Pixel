@@ -29,7 +29,7 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button x:Name="ClearBtn" Content="Clear" Style="{StaticResource PillBtnStyle}" Padding="10,4" FontSize="{StaticResource FontSizeSm}" Click="ClearBtn_Click" Margin="0,0,6,0"/>
                 <Button x:Name="LayoutToggleBtn" Style="{StaticResource IconTabBtnStyle}" Width="28" Height="26" Click="LayoutToggleBtn_Click">
-                    <Path x:Name="LayoutToggleIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_LayoutGrid}"/>
+                    <Path x:Name="LayoutToggleIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource Lucide_LayoutGrid}"/>
                 </Button>
             </StackPanel>
         </Grid>

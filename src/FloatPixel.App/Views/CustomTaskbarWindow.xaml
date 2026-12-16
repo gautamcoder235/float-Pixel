@@ -13,56 +13,70 @@
         FontFamily="{DynamicResource ActiveUiFont}">
 
     <Grid x:Name="RootHost"
-          MinHeight="50"
-          MinWidth="260"
-          ClipToBounds="True"
-          Background="Transparent"
-          MouseEnter="RootHost_MouseEnter"
-          MouseLeave="RootHost_MouseLeave">
+          MinHeight="92"
+          MinWidth="300"
+          ClipToBounds="False"
+          Background="{x:Null}">
 
-        <!-- Auto-hide bottom hotzone & peek indicator -->
+        <!-- Auto-hide bottom hotzone & rounded peek bar -->
         <Border x:Name="PeekHotzone"
-                Height="8"
-                MinWidth="240"
+                Height="10"
+                MinWidth="260"
                 VerticalAlignment="Bottom"
                 HorizontalAlignment="Center"
-                Background="{DynamicResource IslandSurfaceBrush}"
-                Opacity="0.02"
-                Visibility="Collapsed"/>
+                Background="#01FFFFFF"
+                Visibility="Collapsed"
+                MouseEnter="DockInteractive_MouseEnter"
+                MouseLeave="DockInteractive_MouseLeave"/>
         <Border x:Name="SlimPeekBar"
-                Width="96"
+                Width="104"
                 Height="4"
                 CornerRadius="2"
                 Background="{DynamicResource IslandBorderBrush}"
                 VerticalAlignment="Bottom"
                 HorizontalAlignment="Center"
-                Margin="0,0,0,2"
+                Margin="0,0,0,3"
                 IsHitTestVisible="False"
                 Visibility="Collapsed"/>
 
-        <!-- Main Docked Notch Taskbar Shell -->
-        <Border x:Name="DockShell"
-                Background="{DynamicResource IslandSurfaceBrush}"
-                BorderBrush="{DynamicResource IslandBorderBrush}"
-                BorderThickness="1"
-                CornerRadius="{StaticResource RadiusCompact}"
-                Padding="8,5"
-                Margin="8,2,8,4"
-                Height="42"
-                MaxWidth="1220"
-                VerticalAlignment="Bottom"
-                HorizontalAlignment="Center"
-                SnapsToDevicePixels="True"
-                Effect="{StaticResource IslandDropShadow}">
-            <Border.RenderTransform>
+        <!-- Main Docked Fluid Taskbar Shell (extra top headroom prevents clipping magnified icons & tooltip) -->
+        <Grid x:Name="DockShell"
+              Margin="16,44,16,5"
+              MaxWidth="1260"
+              VerticalAlignment="Bottom"
+              HorizontalAlignment="Center"
+              ClipToBounds="False"
+              Background="{x:Null}"
+              MouseEnter="DockInteractive_MouseEnter"
+              MouseLeave="DockInteractive_MouseLeave">
+            <Grid.RenderTransform>
                 <TranslateTransform x:Name="DockTranslate" Y="0"/>
-            </Border.RenderTransform>
+            </Grid.RenderTransform>
 
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <!-- Grounded Rounded Dock Backdrop -->
+            <Border x:Name="DockBackdrop"
+                    Background="{DynamicResource IslandSurfaceBrush}"
+                    BorderBrush="{DynamicResource IslandBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusCompact}"
+                    Height="48"
+                    VerticalAlignment="Bottom"
+                    SnapsToDevicePixels="True"
+                    Effect="{StaticResource IslandDropShadow}"/>
+
+            <!-- Dock Content Strip -->
+            <StackPanel Orientation="Horizontal"
+                        VerticalAlignment="Bottom"
+                        Margin="10,0,10,5"
+                        ClipToBounds="False">
+
                 <!-- Start Button -->
                 <Button x:Name="StartBtn"
                         Style="{StaticResource PillBtnStyle}"
-                        Padding="10,5"
+                        Height="34"
+                        Padding="11,5"
+                        Margin="0,0,0,2"
+                        VerticalAlignment="Bottom"
                         Click="StartBtn_Click">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Width="13" Height="13"
@@ -81,13 +95,21 @@
                     </StackPanel>
                 </Button>
 
-                <Border Width="1" Height="18" Background="{DynamicResource DividerBrush}" Margin="8,0" VerticalAlignment="Center"/>
+                <Border Width="1"
+                        Height="20"
+                        Background="{DynamicResource DividerBrush}"
+                        Margin="8,0,8,9"
+                        VerticalAlignment="Bottom"/>
 
-                <!-- Live Open Windows Strip -->
-                <ScrollViewer MaxWidth="640"
+                <!-- Live Open Windows Fluid Icon Dock -->
+                <ScrollViewer x:Name="WindowsScrollViewer"
+                              MaxWidth="680"
+                              Height="68"
                               HorizontalScrollBarVisibility="Auto"
                               VerticalScrollBarVisibility="Disabled"
-                              VerticalAlignment="Center">
+                              VerticalAlignment="Bottom"
+                              ClipToBounds="True"
+                              PreviewMouseWheel="WindowsScrollViewer_PreviewMouseWheel">
                     <ScrollViewer.Template>
                         <ControlTemplate TargetType="ScrollViewer">
                             <ScrollContentPresenter CanContentScroll="{TemplateBinding CanContentScroll}"/>
@@ -95,7 +117,12 @@
                     </ScrollViewer.Template>
                     <StackPanel x:Name="WindowsStripPanel"
                                 Orientation="Horizontal"
-                                VerticalAlignment="Center"/>
+                                VerticalAlignment="Bottom"
+                                Background="Transparent"
+                                Margin="8,0,8,0"
+                                ClipToBounds="False"
+                                MouseMove="WindowsStripPanel_MouseMove"
+                                MouseLeave="WindowsStripPanel_MouseLeave"/>
                 </ScrollViewer>
 
                 <TextBlock x:Name="NoWindowsText"
@@ -103,25 +130,27 @@
                            Foreground="{DynamicResource TextSubtleBrush}"
                            FontFamily="{DynamicResource ActiveUiFont}"
                            FontSize="{StaticResource FontSizeXs}"
-                           Margin="2,0,4,0"
-                           VerticalAlignment="Center"
+                           Margin="4,0,4,12"
+                           VerticalAlignment="Bottom"
                            Visibility="Collapsed"/>
 
                 <Border x:Name="UtilityDivider"
                         Width="1"
-                        Height="18"
+                        Height="20"
                         Background="{DynamicResource DividerBrush}"
-                        Margin="8,0"
-                        VerticalAlignment="Center"/>
+                        Margin="8,0,8,9"
+                        VerticalAlignment="Bottom"/>
 
                 <!-- Now Playing Mini Pill -->
                 <Button x:Name="MediaPillBtn"
                         Style="{StaticResource PillBtnStyle}"
+                        Height="34"
                         Padding="8,4"
-                        Margin="0,0,6,0"
+                        Margin="0,0,6,2"
+                        VerticalAlignment="Bottom"
                         Click="MediaPillBtn_Click">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="18" Height="18" CornerRadius="5" ClipToBounds="True"
+                        <Border Width="20" Height="20" CornerRadius="6" ClipToBounds="True"
                                 Background="{DynamicResource MediaArtPlaceholderBrush}"
                                 VerticalAlignment="Center">
                             <Grid>
@@ -135,6 +164,7 @@
                                       VerticalAlignment="Center"/>
                                 <Image x:Name="MediaMiniArt"
                                        Stretch="UniformToFill"
+                                       RenderOptions.BitmapScalingMode="HighQuality"
                                        Visibility="Collapsed"/>
                             </Grid>
                         </Border>
@@ -159,8 +189,10 @@
                 <!-- Focus Timer Badge -->
                 <Button x:Name="FocusBadgeBtn"
                         Style="{StaticResource PillBtnStyle}"
-                        Padding="8,4"
-                        Margin="0,0,6,0"
+                        Height="34"
+                        Padding="9,4"
+                        Margin="0,0,6,2"
+                        VerticalAlignment="Bottom"
                         Click="FocusBadgeBtn_Click">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path x:Name="FocusIconPath"
@@ -181,10 +213,10 @@
                 </Button>
 
                 <!-- Tray / Settings / Localized Date & Clock Cluster -->
-                <StackPanel x:Name="TrayCluster" Orientation="Horizontal" VerticalAlignment="Center">
+                <StackPanel x:Name="TrayCluster" Orientation="Horizontal" VerticalAlignment="Bottom" Margin="0,0,0,2">
                     <Button x:Name="SettingsBtn"
                             Style="{StaticResource IconTabBtnStyle}"
-                            Width="28" Height="28"
+                            Width="32" Height="32"
                             Margin="0,0,6,0"
                             Click="SettingsBtn_Click">
                         <Path Width="14" Height="14"
@@ -211,6 +243,46 @@
                     </StackPanel>
                 </StackPanel>
             </StackPanel>
-        </Border>
+
+            <!-- Dynamic Floating Rounded Tooltip Pill -->
+            <Border x:Name="FloatingTooltipBorder"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    IsHitTestVisible="False"
+                    Background="{DynamicResource ComboPopupBgBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}"
+                    BorderThickness="1"
+                    CornerRadius="10"
+                    Padding="10,4"
+                    Opacity="0"
+                    Visibility="Collapsed"
+                    Effect="{StaticResource IslandDropShadow}"
+                    RenderTransformOrigin="0.5,1.0">
+                <Border.RenderTransform>
+                    <TransformGroup>
+                        <ScaleTransform x:Name="FloatingTooltipScale" ScaleX="0.96" ScaleY="0.96"/>
+                        <TranslateTransform x:Name="FloatingTooltipTranslate" X="0" Y="4"/>
+                    </TransformGroup>
+                </Border.RenderTransform>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="FloatingTooltipActiveDot"
+                             Width="5"
+                             Height="5"
+                             Fill="{DynamicResource ActiveAccentBrush}"
+                             Margin="0,0,6,0"
+                             VerticalAlignment="Center"
+                             Visibility="Collapsed"/>
+                    <TextBlock x:Name="FloatingTooltipText"
+                               Text=""
+                               MaxWidth="240"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               FontFamily="{DynamicResource ActiveUiFont}"
+                               FontWeight="Medium"
+                               FontSize="{StaticResource FontSizeXs}"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

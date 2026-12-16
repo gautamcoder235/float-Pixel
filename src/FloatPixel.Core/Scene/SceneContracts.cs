@@ -53,7 +53,8 @@ public enum CardPanel
     Web,
     Chat,
     Agents,
-    Deck
+    Deck,
+    Settings
 }
 
 public enum HudKind

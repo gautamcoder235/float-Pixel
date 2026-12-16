@@ -11,25 +11,25 @@
         <UniformGrid Rows="1" Columns="4" Margin="0,4,0,18">
             <Button Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="ScreenshotBtn_Click">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.8" Margin="0,0,6,0" Data="{StaticResource Lucide_Camera}"/>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Camera}"/>
                     <TextBlock x:Name="ScreenshotText" Text="Screenshot" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
             <Button Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="SnipBtn_Click">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.8" Margin="0,0,6,0" Data="{StaticResource Lucide_Scissors}"/>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Scissors}"/>
                     <TextBlock x:Name="SnipText" Text="Snip" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
             <Button Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="RecordBtn_Click">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource DangerDotBrush}" StrokeThickness="1.8" Margin="0,0,6,0" Data="{StaticResource Lucide_Record}"/>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource DangerDotBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Record}"/>
                     <TextBlock x:Name="RecordText" Text="Record" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
             <Button Style="{StaticResource PillBtnStyle}" Padding="8,10" Click="CleanRamBtn_Click">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource ActiveAccentBrush}" StrokeThickness="1.8" Margin="0,0,6,0" Data="{StaticResource Lucide_Zap}"/>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource ActiveAccentBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Zap}"/>
                     <TextBlock x:Name="CleanRamText" Text="Clean RAM" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>

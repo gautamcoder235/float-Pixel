@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Settings;
+using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 using UserControl = System.Windows.Controls.UserControl;
 
@@ -12,6 +13,8 @@ namespace FloatPixel.Views.Panels;
 
 public partial class LauncherPanelView : UserControl
 {
+    private string _lastSlotsSignature = string.Empty;
+
     public event EventHandler? ScreenshotClicked;
     public event EventHandler? SnipClicked;
     public event EventHandler? RecordClicked;
@@ -20,6 +23,36 @@ public partial class LauncherPanelView : UserControl
     public LauncherPanelView()
     {
         InitializeComponent();
+        IsVisibleChanged += OnVisibilityChanged;
+    }
+
+    private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (Content is not Grid root) return;
+        var quickRow = root.Children.Count > 0 ? root.Children[0] : null;
+
+        if (e.NewValue is true)
+        {
+            if (quickRow is not null)
+            {
+                SmoothReveal.Reveal(quickRow, delayMs: 0, durationMs: 205, offsetY: 8.0, startScale: 0.98);
+            }
+            if (AppLaunchSlotsGrid.Children.Count > 0)
+            {
+                SmoothReveal.StaggerChildren(
+                    AppLaunchSlotsGrid,
+                    stepMs: 20,
+                    maxTotalStaggerMs: 110,
+                    durationMs: 215,
+                    offsetY: 10.0,
+                    startScale: 0.95);
+            }
+        }
+        else
+        {
+            SmoothReveal.SnapVisible(quickRow);
+            SmoothReveal.SnapChildren(AppLaunchSlotsGrid);
+        }
     }
 
     public void BindSlots(NotchSettings settings, LocalizationService loc, Action onSave)
@@ -27,6 +60,14 @@ public partial class LauncherPanelView : UserControl
         ScreenshotText.Text = loc.T("Screenshot");
         SnipText.Text = loc.T("Snip");
         RecordText.Text = loc.T("Record");
+
+        string sig = string.Join("|", Enumerable.Range(0, 6).Select(i => i < settings.LaunchApps.Count ? settings.LaunchApps[i] : string.Empty));
+        bool changed = !string.Equals(sig, _lastSlotsSignature, StringComparison.Ordinal);
+        if (!changed && AppLaunchSlotsGrid.Children.Count == 6 && IsVisible && IsLoaded)
+        {
+            return;
+        }
+        _lastSlotsSignature = sig;
 
         AppLaunchSlotsGrid.Children.Clear();
         var plusGeo = (Geometry)System.Windows.Application.Current.FindResource("Lucide_Plus");
@@ -136,6 +177,17 @@ public partial class LauncherPanelView : UserControl
                 Margin = new Thickness(0, 6, 0, 0)
             });
             AppLaunchSlotsGrid.Children.Add(sp);
+        }
+
+        if (IsVisible && IsLoaded && changed)
+        {
+            SmoothReveal.StaggerChildren(
+                AppLaunchSlotsGrid,
+                stepMs: 20,
+                maxTotalStaggerMs: 110,
+                durationMs: 215,
+                offsetY: 10.0,
+                startScale: 0.95);
         }
     }
 

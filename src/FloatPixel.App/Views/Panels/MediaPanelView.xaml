@@ -19,40 +19,45 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- Album Art + Source App Badge -->
+                <!-- Rounded Album Art + Glass Rim + Source App Badge -->
                 <Grid Width="98" Height="98" VerticalAlignment="Center">
-                    <Border Width="92" Height="92" CornerRadius="{StaticResource RadiusTile}" ClipToBounds="True"
-                            Background="{StaticResource MediaArtPlaceholderBrush}" HorizontalAlignment="Left" VerticalAlignment="Top">
-                        <Image x:Name="MediaAlbumImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill"/>
-                    </Border>
-                    <Border x:Name="MediaBadgeBox" Width="28" Height="28" CornerRadius="{StaticResource RadiusTab}"
-                            Background="{StaticResource MediaDefaultBadgeBrush}" BorderBrush="{StaticResource TextInverseBrush}" BorderThickness="2"
+                    <Grid Width="92" Height="92" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Border Width="92" Height="92" Background="{StaticResource MediaArtPlaceholderBrush}">
+                            <Border.Clip>
+                                <RectangleGeometry RadiusX="18" RadiusY="18" Rect="0,0,92,92"/>
+                            </Border.Clip>
+                            <Image x:Name="MediaAlbumImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        </Border>
+                        <Border Width="92" Height="92" CornerRadius="18" BorderBrush="#28FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
+                    </Grid>
+                    <Border x:Name="MediaBadgeBox" Width="28" Height="28" CornerRadius="9"
+                            Background="{StaticResource MediaDefaultBadgeBrush}" BorderBrush="#CC111116" BorderThickness="2"
                             HorizontalAlignment="Right" VerticalAlignment="Bottom">
                         <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextInverseBrush}" StrokeThickness="2" Data="{StaticResource Lucide_Music}"/>
                     </Border>
                 </Grid>
 
                 <!-- Title & Artist -->
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0,12,0">
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,10,0">
                     <TextBlock x:Name="MediaTitleText" Text="Nothing playing" Foreground="{StaticResource TextPrimaryBrush}"
                                FontFamily="{DynamicResource ActiveUiFont}" FontWeight="Bold" FontSize="{StaticResource FontSizeHero}" TextTrimming="CharacterEllipsis"/>
                     <TextBlock x:Name="MediaArtistText" Text="Play Spotify, YouTube, or any media" Foreground="{StaticResource TextMutedBrush}"
                                FontFamily="{DynamicResource ActiveUiFont}" FontSize="{StaticResource FontSizeLg}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
 
-                <!-- Transport + Lyrics Controls -->
+                <!-- Premium Transport + Lyrics Controls -->
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="PrevBtn" Background="Transparent" BorderThickness="0" Padding="8" Cursor="Hand" Click="PrevBtn_Click">
-                        <Path Width="16" Height="14" Stretch="Uniform" Fill="{StaticResource TextSecondaryBrush}" Data="{StaticResource Lucide_SkipBack}"/>
+                    <Button x:Name="PrevBtn" Style="{StaticResource MediaCircleIconBtnStyle}" Click="PrevBtn_Click">
+                        <Path Width="14" Height="13" Stretch="Uniform" Fill="{StaticResource TextSecondaryBrush}" Data="{StaticResource Lucide_SkipBack}"/>
                     </Button>
-                    <Button x:Name="PlayPauseBtn" Background="Transparent" BorderThickness="0" Padding="10,4" Cursor="Hand" Click="PlayPauseBtn_Click">
-                        <Path x:Name="MediaPlayPauseIcon" Width="20" Height="20" Stretch="Uniform" Fill="{StaticResource TextPrimaryBrush}" Data="{StaticResource Lucide_Play}"/>
+                    <Button x:Name="PlayPauseBtn" Width="38" Height="38" Margin="6,0" Style="{StaticResource CircleActionBtnStyle}" Click="PlayPauseBtn_Click">
+                        <Path x:Name="MediaPlayPauseIcon" Width="15" Height="15" Stretch="Uniform" Fill="{StaticResource TextInverseBrush}" Data="{StaticResource Lucide_Play}"/>
                     </Button>
-                    <Button x:Name="NextBtn" Background="Transparent" BorderThickness="0" Padding="8" Cursor="Hand" Click="NextBtn_Click">
-                        <Path Width="16" Height="14" Stretch="Uniform" Fill="{StaticResource TextSecondaryBrush}" Data="{StaticResource Lucide_SkipForward}"/>
+                    <Button x:Name="NextBtn" Style="{StaticResource MediaCircleIconBtnStyle}" Click="NextBtn_Click">
+                        <Path Width="14" Height="13" Stretch="Uniform" Fill="{StaticResource TextSecondaryBrush}" Data="{StaticResource Lucide_SkipForward}"/>
                     </Button>
-                    <Button x:Name="LyricsBtn" Background="Transparent" BorderThickness="0" Padding="6" Cursor="Hand" Click="LyricsBtn_Click" VerticalAlignment="Center">
-                        <Path x:Name="LyricsBtnIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_Message}"/>
+                    <Button x:Name="LyricsBtn" Margin="4,0,0,0" Style="{StaticResource MediaCircleIconBtnStyle}" Click="LyricsBtn_Click" VerticalAlignment="Center">
+                        <Path x:Name="LyricsBtnIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_Message}"/>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -106,21 +111,23 @@
                 </Grid>
             </Border>
 
-            <!-- Timestamps & Master Volume + Mute -->
+            <!-- Timestamps & Frosted Volume Pill -->
             <Grid Grid.Row="4" Margin="2,4,2,2">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="MediaElapsedText" Text="0:00" Foreground="{StaticResource TextMutedBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeBase}" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <Button x:Name="MusicMuteBtn" Style="{StaticResource IconTabBtnStyle}" Width="24" Height="22" Margin="0,0,4,0" Click="MusicMuteBtn_Click">
-                        <Path x:Name="MusicMuteIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_Volume2}"/>
-                    </Button>
-                    <Slider x:Name="MusicVolumeSlider" Width="118" Minimum="0" Maximum="100" Value="75" Style="{StaticResource ThinVolumeSliderStyle}" VerticalAlignment="Center" ValueChanged="MusicVolumeSlider_ValueChanged"/>
-                </StackPanel>
-                <TextBlock x:Name="MediaRemainingText" Grid.Column="2" Text="-0:00" Foreground="{StaticResource TextMutedBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeBase}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="MediaElapsedText" Text="0:00" Foreground="{StaticResource TextMutedBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeBase}" VerticalAlignment="Center" MinWidth="36"/>
+                <Border Grid.Column="1" Background="#16FFFFFF" BorderBrush="#1AFFFFFF" BorderThickness="1" CornerRadius="14" Padding="10,3" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="MusicMuteBtn" Style="{StaticResource IconTabBtnStyle}" Width="24" Height="22" Margin="0,0,6,0" Click="MusicMuteBtn_Click">
+                            <Path x:Name="MusicMuteIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_Volume2}"/>
+                        </Button>
+                        <Slider x:Name="MusicVolumeSlider" Width="126" Minimum="0" Maximum="100" Value="75" IsMoveToPointEnabled="True" Style="{StaticResource ThinVolumeSliderStyle}" VerticalAlignment="Center" PreviewMouseLeftButtonDown="MusicVolumeSlider_DragStart" PreviewMouseLeftButtonUp="MusicVolumeSlider_DragEnd" LostMouseCapture="MusicVolumeSlider_DragEnd" ValueChanged="MusicVolumeSlider_ValueChanged"/>
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="MediaRemainingText" Grid.Column="2" Text="-0:00" Foreground="{StaticResource TextMutedBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeBase}" VerticalAlignment="Center" MinWidth="40" TextAlignment="Right"/>
             </Grid>
         </Grid>
     </Grid>

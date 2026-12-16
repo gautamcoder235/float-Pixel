@@ -10,7 +10,7 @@
 
         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0,22,0">
             <Button x:Name="CallsMicCircleBtn" Width="76" Height="76" Style="{StaticResource CircleActionBtnStyle}" Background="{StaticResource MicCircleBgBrush}" Click="MicBtn_Click">
-                <Path x:Name="CallsMicIcon" Width="28" Height="28" Stretch="Uniform" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_Mic}"/>
+                <Path x:Name="CallsMicIcon" Width="28" Height="28" Stretch="Uniform" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource Lucide_Mic}"/>
             </Button>
             <TextBlock x:Name="CallsMicLabel" Text="Mic on" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeMd}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
             <TextBlock x:Name="CallsMicHint" Text="Click to mute" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeSm}" HorizontalAlignment="Center"/>
@@ -40,7 +40,7 @@
 
             <Button Style="{StaticResource PillBtnStyle}" HorizontalAlignment="Left" Click="CheckCameraBtn_Click">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.8" Margin="0,0,6,0" Data="{StaticResource Lucide_Camera}"/>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Camera}"/>
                     <TextBlock x:Name="CheckCameraText" Text="Check camera" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>

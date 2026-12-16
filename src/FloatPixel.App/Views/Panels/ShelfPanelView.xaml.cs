@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Services;
+using FloatPixel.Helpers;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace FloatPixel.Views.Panels;
@@ -10,6 +11,8 @@ namespace FloatPixel.Views.Panels;
 public partial class ShelfPanelView : UserControl
 {
     private LocalizationService? _lastLoc;
+    private string _lastRenderSignature = string.Empty;
+    private bool _wasEmpty = true;
 
     public event EventHandler? SendToPhoneClicked;
     public event EventHandler? ClearClicked;
@@ -20,6 +23,27 @@ public partial class ShelfPanelView : UserControl
     public ShelfPanelView()
     {
         InitializeComponent();
+        IsVisibleChanged += OnVisibilityChanged;
+    }
+
+    private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is true)
+        {
+            if (ShelfEmptyDropzone.Visibility == Visibility.Visible)
+            {
+                SmoothReveal.Reveal(ShelfEmptyDropzone, 0, 210, offsetY: 8.0, startScale: 0.97);
+            }
+            else if (ShelfList.Visibility == Visibility.Visible)
+            {
+                Dispatcher.InvokeAsync(AnimateShelfRows, System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+        }
+        else
+        {
+            SmoothReveal.SnapVisible(ShelfEmptyDropzone);
+            SnapShelfRows();
+        }
     }
 
     public void Refresh(IReadOnlyList<ShelfItem> items, LocalizationService loc)
@@ -35,20 +59,85 @@ public partial class ShelfPanelView : UserControl
         if (empty)
         {
             ShelfCountText.Text = string.Empty;
-            ShelfCountText.Visibility = Visibility.Collapsed;
+            if (ShelfCountText.Visibility == Visibility.Visible)
+            {
+                SmoothReveal.HideAnimated(ShelfCountText, 140, offsetY: 2.0, endScale: 0.96);
+            }
         }
         else
         {
             ShelfCountText.Text = items.Count == 1
                 ? loc.T("{0} is on the shelf", items[0].FileName)
                 : loc.T("The shelf holds {0} files", items.Count);
-            ShelfCountText.Visibility = Visibility.Visible;
+            if (ShelfCountText.Visibility != Visibility.Visible)
+            {
+                SmoothReveal.ShowAnimated(ShelfCountText, 180, offsetY: 4.0, startScale: 0.96, allowHitTest: false);
+            }
         }
 
-        ShelfEmptyDropzone.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
-        ShelfList.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-        ShelfList.ItemsSource = null;
-        ShelfList.ItemsSource = items;
+        string sig = string.Join("|", items.Select(i => $"{i.FullPath}:{i.SizeBytes}"));
+        bool listChanged = !string.Equals(sig, _lastRenderSignature, StringComparison.Ordinal);
+        bool stateChanged = _wasEmpty != empty;
+        _wasEmpty = empty;
+
+        if (IsVisible && IsLoaded && stateChanged)
+        {
+            SmoothReveal.CrossSwap(
+                empty ? ShelfList : ShelfEmptyDropzone,
+                empty ? ShelfEmptyDropzone : ShelfList,
+                durationMs: 200,
+                offsetY: 8.0);
+        }
+        else
+        {
+            ShelfEmptyDropzone.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+            ShelfList.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+            if (!IsVisible || !IsLoaded)
+            {
+                SmoothReveal.SnapVisible(ShelfEmptyDropzone);
+                SmoothReveal.SnapVisible(ShelfList);
+            }
+        }
+
+        if (listChanged)
+        {
+            _lastRenderSignature = sig;
+            ShelfList.ItemsSource = null;
+            ShelfList.ItemsSource = items;
+            if (IsVisible && IsLoaded && !empty)
+            {
+                Dispatcher.InvokeAsync(AnimateShelfRows, System.Windows.Threading.DispatcherPriority.Loaded);
+            }
+        }
+    }
+
+    private void AnimateShelfRows()
+    {
+        if (!IsVisible || !IsLoaded) return;
+        int count = ShelfList.Items.Count;
+        if (count == 0) return;
+
+        var containers = new List<UIElement>(Math.Min(count, 16));
+        for (int i = 0; i < count && containers.Count < 16; i++)
+        {
+            if (ShelfList.ItemContainerGenerator.ContainerFromIndex(i) is UIElement container)
+            {
+                containers.Add(container);
+            }
+        }
+        SmoothReveal.StaggerElements(containers, stepMs: 18, maxTotalStaggerMs: 140, durationMs: 210, offsetY: 8.0, startScale: 0.97);
+    }
+
+    private void SnapShelfRows()
+    {
+        int count = ShelfList.Items.Count;
+        for (int i = 0; i < count; i++)
+        {
+            if (ShelfList.ItemContainerGenerator.ContainerFromIndex(i) is UIElement container)
+            {
+                SmoothReveal.SnapVisible(container);
+            }
+        }
     }
 
     private void SendToPhoneBtn_Click(object sender, RoutedEventArgs e) => SendToPhoneClicked?.Invoke(this, EventArgs.Empty);

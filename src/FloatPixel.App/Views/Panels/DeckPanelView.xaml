@@ -11,13 +11,13 @@
         <StackPanel Orientation="Horizontal">
             <Button x:Name="DeckToggleBtn" Style="{StaticResource WhitePillBtnStyle}" Click="DeckToggleBtn_Click" Margin="0,0,10,0">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextInverseBrush}" StrokeThickness="1.9" Margin="0,0,6,0" Data="{StaticResource Lucide_Power}"/>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextInverseBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Power}"/>
                     <TextBlock x:Name="DeckToggleText" Text="Turn on" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
             <Button Style="{StaticResource PillBtnStyle}" Click="DeckGetAppBtn_Click">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.8" Margin="0,0,6,0" Data="{StaticResource Lucide_Smartphone}"/>
+                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Smartphone}"/>
                     <TextBlock x:Name="DeckGetAppText" Text="Get the app" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>

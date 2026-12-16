@@ -2,8 +2,10 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Controls.Primitives;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Services;
+using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Orientation = System.Windows.Controls.Orientation;
@@ -19,6 +21,19 @@ public partial class ControlsPanelView : UserControl
     private LocalizationService? _lastLoc;
     private IReadOnlyList<(string Id, string Name, bool IsActive)>? _customPowerPlans;
     private Action? _overlaySettingsAction;
+    private bool _isDraggingBrightness;
+    private bool _isDraggingVolume;
+    private DateTimeOffset _lastBrightnessInteractUtc = DateTimeOffset.MinValue;
+    private DateTimeOffset _lastVolumeInteractUtc = DateTimeOffset.MinValue;
+    private double _targetBrightnessNorm = 1.0;
+    private double _currentBrightnessNorm = 1.0;
+    private double _targetVolumeNorm = 0.75;
+    private double _currentVolumeNorm = 0.75;
+    private int _lastSentBrightness = -1;
+    private int _lastSentVolume = -1;
+    private bool _isSliderLoopActive;
+    private long _lastSliderTicks;
+    private bool _isOverlayOpen;
 
     public event EventHandler<int>? BrightnessChanged;
     public event EventHandler<int>? VolumeChanged;
@@ -36,6 +51,62 @@ public partial class ControlsPanelView : UserControl
     public ControlsPanelView()
     {
         InitializeComponent();
+        IsVisibleChanged += OnVisibilityChanged;
+    }
+
+    private void OnVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        var targets = CollectEntranceTargets();
+        if (e.NewValue is true)
+        {
+            SmoothReveal.StaggerElements(
+                targets,
+                stepMs: 16,
+                maxTotalStaggerMs: 125,
+                durationMs: 210,
+                offsetY: 9.0,
+                startScale: 0.96);
+        }
+        else
+        {
+            foreach (var target in targets)
+            {
+                SmoothReveal.SnapVisible(target);
+            }
+            if (!_isOverlayOpen && ControlListOverlay.Visibility == Visibility.Visible)
+            {
+                SmoothReveal.SnapVisible(ControlListOverlay);
+                ControlListOverlay.Visibility = Visibility.Collapsed;
+            }
+        }
+    }
+
+    private List<UIElement> CollectEntranceTargets()
+    {
+        var targets = new List<UIElement>(10)
+        {
+            BrightnessTrack,
+            VolumeTrack
+        };
+
+        if (Content is Grid root && root.Children.Count > 0 && root.Children[0] is Grid topGrid)
+        {
+            foreach (UIElement child in topGrid.Children)
+            {
+                if (child is UniformGrid ug)
+                {
+                    foreach (UIElement tile in ug.Children)
+                    {
+                        targets.Add(tile);
+                    }
+                }
+            }
+            if (root.Children.Count > 1)
+            {
+                targets.Add(root.Children[1]); // Bottom Power Mode bar
+            }
+        }
+        return targets;
     }
 
     public void ApplySnapshot(SystemControlSnapshot c, bool focusActive, LocalizationService loc)
@@ -56,11 +127,17 @@ public partial class ControlsPanelView : UserControl
         PowerBalancedBtn.Content = loc.T("Balanced");
         PowerPerfBtn.Content = loc.T("Performance");
 
-        VolumePctText.Text = $"{c.VolumePercent}%";
-        VolumeFill.Height = Math.Clamp(c.VolumePercent / 100.0 * 164.0, 4, 164);
+        if (!_isDraggingVolume && (DateTimeOffset.UtcNow - _lastVolumeInteractUtc).TotalMilliseconds > 650)
+        {
+            VolumePctText.Text = $"{c.VolumePercent}%";
+            SetSliderTarget(isBrightness: false, c.VolumePercent / 100.0);
+        }
 
-        BrightnessPctText.Text = $"{c.BrightnessPercent}%";
-        BrightnessFill.Height = Math.Clamp(c.BrightnessPercent / 100.0 * 164.0, 4, 164);
+        if (!_isDraggingBrightness && (DateTimeOffset.UtcNow - _lastBrightnessInteractUtc).TotalMilliseconds > 650)
+        {
+            BrightnessPctText.Text = $"{c.BrightnessPercent}%";
+            SetSliderTarget(isBrightness: true, c.BrightnessPercent / 100.0);
+        }
 
         var activeTile = (Brush)System.Windows.Application.Current.FindResource("TileActiveBlueBrush");
         var idleTile = (Brush)System.Windows.Application.Current.FindResource("TileSurfaceBrush");
@@ -117,9 +194,9 @@ public partial class ControlsPanelView : UserControl
 
     public void DismissOverlay()
     {
-        ControlListOverlay.Visibility = Visibility.Collapsed;
-        OverlayItemsPanel.Children.Clear();
+        _isOverlayOpen = false;
         _overlaySettingsAction = null;
+        SmoothReveal.HideAnimated(ControlListOverlay, durationMs: 165, offsetY: 8.0, endScale: 0.96);
     }
 
     private void ShowWifiOverlay()
@@ -285,7 +362,15 @@ public partial class ControlsPanelView : UserControl
             OverlaySettingsBtn.Visibility = Visibility.Collapsed;
         }
 
-        ControlListOverlay.Visibility = Visibility.Visible;
+        _isOverlayOpen = true;
+        SmoothReveal.ShowAnimated(ControlListOverlay, durationMs: 210, offsetY: 10.0, startScale: 0.95);
+        SmoothReveal.StaggerChildren(
+            OverlayItemsPanel,
+            stepMs: 18,
+            maxTotalStaggerMs: 100,
+            durationMs: 200,
+            offsetY: 8.0,
+            startScale: 0.97);
     }
 
     private static void SetPowerPill(System.Windows.Controls.Button btn, bool active)
@@ -298,29 +383,155 @@ public partial class ControlsPanelView : UserControl
     }
 
     private void BrightnessTrack_Mouse(object sender, MouseButtonEventArgs e)
-        => ApplyVerticalPill(BrightnessTrack, e, pct => BrightnessChanged?.Invoke(this, pct), BrightnessPctText, BrightnessFill);
+    {
+        _isDraggingBrightness = true;
+        BrightnessTrack.CaptureMouse();
+        ApplyVerticalPill(BrightnessTrack, e, pct =>
+        {
+            _lastBrightnessInteractUtc = DateTimeOffset.UtcNow;
+            SetSliderTarget(isBrightness: true, pct / 100.0);
+            if (_lastSentBrightness != pct)
+            {
+                _lastSentBrightness = pct;
+                BrightnessChanged?.Invoke(this, pct);
+            }
+        }, BrightnessPctText);
+    }
 
     private void BrightnessTrack_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (e.LeftButton == MouseButtonState.Pressed)
-            ApplyVerticalPill(BrightnessTrack, e, pct => BrightnessChanged?.Invoke(this, pct), BrightnessPctText, BrightnessFill);
+        if (!_isDraggingBrightness || e.LeftButton != MouseButtonState.Pressed) return;
+        ApplyVerticalPill(BrightnessTrack, e, pct =>
+        {
+            _lastBrightnessInteractUtc = DateTimeOffset.UtcNow;
+            SetSliderTarget(isBrightness: true, pct / 100.0);
+            if (_lastSentBrightness != pct)
+            {
+                _lastSentBrightness = pct;
+                BrightnessChanged?.Invoke(this, pct);
+            }
+        }, BrightnessPctText);
+    }
+
+    private void BrightnessTrack_MouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _isDraggingBrightness = false;
+        if (BrightnessTrack.IsMouseCaptured) BrightnessTrack.ReleaseMouseCapture();
+    }
+
+    private void BrightnessTrack_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        int cur = _lastSentBrightness >= 0 ? _lastSentBrightness : (int)Math.Round(_targetBrightnessNorm * 100.0);
+        int next = Math.Clamp(cur + (e.Delta > 0 ? 5 : -5), 0, 100);
+        _lastBrightnessInteractUtc = DateTimeOffset.UtcNow;
+        _lastSentBrightness = next;
+        BrightnessPctText.Text = $"{next}%";
+        SetSliderTarget(isBrightness: true, next / 100.0);
+        BrightnessChanged?.Invoke(this, next);
+        e.Handled = true;
     }
 
     private void VolumeTrack_Mouse(object sender, MouseButtonEventArgs e)
-        => ApplyVerticalPill(VolumeTrack, e, pct => VolumeChanged?.Invoke(this, pct), VolumePctText, VolumeFill);
+    {
+        _isDraggingVolume = true;
+        VolumeTrack.CaptureMouse();
+        ApplyVerticalPill(VolumeTrack, e, pct =>
+        {
+            _lastVolumeInteractUtc = DateTimeOffset.UtcNow;
+            SetSliderTarget(isBrightness: false, pct / 100.0);
+            if (_lastSentVolume != pct)
+            {
+                _lastSentVolume = pct;
+                VolumeChanged?.Invoke(this, pct);
+            }
+        }, VolumePctText);
+    }
 
     private void VolumeTrack_MouseMove(object sender, System.Windows.Input.MouseEventArgs e)
     {
-        if (e.LeftButton == MouseButtonState.Pressed)
-            ApplyVerticalPill(VolumeTrack, e, pct => VolumeChanged?.Invoke(this, pct), VolumePctText, VolumeFill);
+        if (!_isDraggingVolume || e.LeftButton != MouseButtonState.Pressed) return;
+        ApplyVerticalPill(VolumeTrack, e, pct =>
+        {
+            _lastVolumeInteractUtc = DateTimeOffset.UtcNow;
+            SetSliderTarget(isBrightness: false, pct / 100.0);
+            if (_lastSentVolume != pct)
+            {
+                _lastSentVolume = pct;
+                VolumeChanged?.Invoke(this, pct);
+            }
+        }, VolumePctText);
     }
 
-    private static void ApplyVerticalPill(Border track, System.Windows.Input.MouseEventArgs e, Action<int> apply, TextBlock label, Border fill)
+    private void VolumeTrack_MouseUp(object sender, MouseButtonEventArgs e)
     {
+        _isDraggingVolume = false;
+        if (VolumeTrack.IsMouseCaptured) VolumeTrack.ReleaseMouseCapture();
+    }
+
+    private void VolumeTrack_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        int cur = _lastSentVolume >= 0 ? _lastSentVolume : (int)Math.Round(_targetVolumeNorm * 100.0);
+        int next = Math.Clamp(cur + (e.Delta > 0 ? 4 : -4), 0, 100);
+        _lastVolumeInteractUtc = DateTimeOffset.UtcNow;
+        _lastSentVolume = next;
+        VolumePctText.Text = $"{next}%";
+        SetSliderTarget(isBrightness: false, next / 100.0);
+        VolumeChanged?.Invoke(this, next);
+        e.Handled = true;
+    }
+
+    private void Track_LostMouseCapture(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _isDraggingBrightness = false;
+        _isDraggingVolume = false;
+    }
+
+    private void SetSliderTarget(bool isBrightness, double norm)
+    {
+        norm = Math.Clamp(norm, 0.025, 1.0);
+        if (isBrightness) _targetBrightnessNorm = norm;
+        else _targetVolumeNorm = norm;
+
+        if (!_isSliderLoopActive)
+        {
+            _isSliderLoopActive = true;
+            _lastSliderTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            CompositionTarget.Rendering += OnSliderRenderFrame;
+        }
+    }
+
+    private void OnSliderRenderFrame(object? sender, EventArgs e)
+    {
+        long now = System.Diagnostics.Stopwatch.GetTimestamp();
+        double dt = _lastSliderTicks == 0 ? 1.0 / 60.0 : (double)(now - _lastSliderTicks) / System.Diagnostics.Stopwatch.Frequency;
+        _lastSliderTicks = now;
+        dt = Math.Clamp(dt, 0.001, 0.05);
+
+        double k = 1.0 - Math.Exp(-24.0 * dt);
+        _currentBrightnessNorm += (_targetBrightnessNorm - _currentBrightnessNorm) * k;
+        _currentVolumeNorm += (_targetVolumeNorm - _currentVolumeNorm) * k;
+
+        BrightnessFillScale.ScaleY = Math.Clamp(_currentBrightnessNorm, 0.025, 1.0);
+        VolumeFillScale.ScaleY = Math.Clamp(_currentVolumeNorm, 0.025, 1.0);
+
+        if (Math.Abs(_targetBrightnessNorm - _currentBrightnessNorm) < 0.002 &&
+            Math.Abs(_targetVolumeNorm - _currentVolumeNorm) < 0.002)
+        {
+            BrightnessFillScale.ScaleY = _targetBrightnessNorm;
+            VolumeFillScale.ScaleY = _targetVolumeNorm;
+            _currentBrightnessNorm = _targetBrightnessNorm;
+            _currentVolumeNorm = _targetVolumeNorm;
+            _isSliderLoopActive = false;
+            CompositionTarget.Rendering -= OnSliderRenderFrame;
+        }
+    }
+
+    private static void ApplyVerticalPill(Border track, System.Windows.Input.MouseEventArgs e, Action<int> apply, TextBlock label)
+    {
+        double height = Math.Max(1.0, track.ActualHeight);
         var pos = e.GetPosition(track);
-        int pct = (int)Math.Clamp(Math.Round((1.0 - pos.Y / track.ActualHeight) * 100.0), 0, 100);
+        int pct = (int)Math.Clamp(Math.Round((1.0 - pos.Y / height) * 100.0), 0, 100);
         label.Text = $"{pct}%";
-        fill.Height = Math.Clamp(pct / 100.0 * track.ActualHeight, 4, track.ActualHeight);
         apply(pct);
     }
 

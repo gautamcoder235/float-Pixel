@@ -48,6 +48,8 @@ public sealed class NotchSettings
     public string Language { get; set; } = "auto";
     public string IdleShows { get; set; } = "empty"; // empty | clock | stats
     public string IdlePet { get; set; } = "cat";
+    public string IdleText { get; set; } = "Float Pixel";
+    public string HoverText { get; set; } = string.Empty;
     public string OpenOn { get; set; } = "last"; // last | music
     public string LastPanel { get; set; } = "Media";
 
@@ -64,6 +66,11 @@ public sealed class NotchSettings
     public double? WeatherLongitude { get; set; }
     public bool WeatherFahrenheit { get; set; } = false;
     public string TimeFormat { get; set; } = "system";
+    public bool ShowAmPm { get; set; } = true;
+    public bool ShowSeconds { get; set; } = false;
+    public bool ShowCompactClock { get; set; } = true;
+    public bool CompactShowDate { get; set; } = false;
+    public string DateFormat { get; set; } = "ddd, MMM d";
     public bool ShowDateWidget { get; set; } = true;
     public bool ShowTimerWidget { get; set; } = true;
     public bool ShowWeatherWidget { get; set; } = true;
@@ -85,6 +92,10 @@ public sealed class NotchSettings
     public bool OverlayClock { get; set; } = true;
 
     public bool MirrorNotifications { get; set; } = true;
+    public bool NotifyShowPreview { get; set; } = true;
+    public int NotifyDurationMs { get; set; } = 2600;
+    public bool NotifySound { get; set; } = false;
+    public int NotifyMaxCount { get; set; } = 30;
     public bool WebPanel { get; set; } = true;
     public List<WebPinItem> WebPins { get; set; } = new();
     public bool ControlsPanel { get; set; } = true;
@@ -223,5 +234,58 @@ public static class SettingsStore
         Directory.CreateDirectory(AppDataDirectory);
         var json = JsonSerializer.Serialize(settings, JsonOptions);
         File.WriteAllText(SettingsPath, json);
+    }
+}
+
+public static class ClockFormatter
+{
+    public static readonly string[] DateFormatOptions =
+    [
+        "ddd, MMM d",
+        "dd MMM",
+        "MMM d",
+        "dd/MM",
+        "MM/dd",
+        "yyyy-MM-dd"
+    ];
+
+    public static bool Uses24Hour(string? timeFormat, System.Globalization.CultureInfo? culture = null)
+    {
+        var ci = culture ?? System.Globalization.CultureInfo.CurrentCulture;
+        return (timeFormat ?? "system").ToLowerInvariant() switch
+        {
+            "24h" or "24-hour" => true,
+            "12h" or "hour12" or "12-hour" => false,
+            _ => !ci.DateTimeFormat.ShortTimePattern.Contains('t')
+        };
+    }
+
+    public static string FormatTime(DateTime now, NotchSettings settings, System.Globalization.CultureInfo? culture = null)
+    {
+        var ci = culture ?? System.Globalization.CultureInfo.CurrentCulture;
+        bool use24h = Uses24Hour(settings.TimeFormat, ci);
+        string pattern = use24h
+            ? (settings.ShowSeconds ? "HH:mm:ss" : "HH:mm")
+            : (settings.ShowAmPm
+                ? (settings.ShowSeconds ? "h:mm:ss tt" : "h:mm tt")
+                : (settings.ShowSeconds ? "h:mm:ss" : "h:mm"));
+        return now.ToString(pattern, ci);
+    }
+
+    public static string FormatDate(DateTime now, NotchSettings settings, System.Globalization.CultureInfo? culture = null)
+    {
+        var ci = culture ?? System.Globalization.CultureInfo.CurrentCulture;
+        string fmt = string.IsNullOrWhiteSpace(settings.DateFormat) ? "ddd, MMM d" : settings.DateFormat;
+        try { return now.ToString(fmt, ci); }
+        catch { return now.ToString("ddd, MMM d", ci); }
+    }
+
+    public static string FormatCompactRight(DateTime now, NotchSettings settings, System.Globalization.CultureInfo? culture = null)
+    {
+        if (!settings.ShowCompactClock) return string.Empty;
+        string time = FormatTime(now, settings, culture);
+        return settings.CompactShowDate
+            ? $"{FormatDate(now, settings, culture)} · {time}"
+            : time;
     }
 }

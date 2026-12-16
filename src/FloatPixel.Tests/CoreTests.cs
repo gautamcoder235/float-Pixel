@@ -2,6 +2,8 @@ using FloatPixel.Core.Entitlement;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Motion;
 using FloatPixel.Core.Services;
+using FloatPixel.Core.Settings;
+using System.Text.Json;
 using Xunit;
 
 namespace FloatPixel.Tests;
@@ -118,5 +120,100 @@ public class CoreTests
             loc.SetLanguage(appAssembly, lang);
             Assert.False(string.IsNullOrWhiteSpace(loc.T("Settings")));
         }
+    }
+
+    [Fact]
+    public void NotificationService_EnforcesMaxCount_Remove_AndUnreadState()
+    {
+        var svc = new NotificationService();
+
+        var first = svc.AddNotice("AppA", "Title 1", "Body 1", maxCount: 3);
+        var second = svc.AddNotice("AppB", "Title 2", "Body 2", maxCount: 3);
+        var third = svc.AddNotice("AppC", "Title 3", "Body 3", maxCount: 3);
+        var fourth = svc.AddNotice("AppD", "Title 4", "Body 4", maxCount: 3);
+
+        // Most recent retained first; oldest evicted when exceeding maxCount
+        Assert.Equal(3, svc.Items.Count);
+        Assert.Equal(3, svc.UnreadCount);
+        Assert.DoesNotContain(svc.Items, item => item.Id == first.Id);
+        Assert.Equal([fourth.Id, third.Id, second.Id], svc.Items.Select(item => item.Id).ToArray());
+
+        // Remove by id
+        Assert.True(svc.Remove(third.Id));
+        Assert.False(svc.Remove("missing-id"));
+        Assert.Equal(2, svc.Items.Count);
+        Assert.Equal(2, svc.UnreadCount);
+
+        // MarkAllRead clears unread count without removing items
+        svc.MarkAllRead();
+        Assert.Equal(0, svc.UnreadCount);
+        Assert.All(svc.Items, item => Assert.True(item.IsRead));
+
+        // TrimToMaxCount trims existing items cleanly
+        svc.AddNotice("AppE", "Title 5", "Body 5", maxCount: 10);
+        Assert.Equal(1, svc.UnreadCount);
+        svc.TrimToMaxCount(1);
+        Assert.Single(svc.Items);
+        Assert.Equal("AppE", svc.Items[0].AppName);
+    }
+
+    [Fact]
+    public void NotchSettings_NotificationDefaults_PreserveBackwardCompatibility()
+    {
+        var deserialized = JsonSerializer.Deserialize<NotchSettings>("""{"MirrorNotifications":false}""");
+        Assert.NotNull(deserialized);
+        Assert.False(deserialized!.MirrorNotifications);
+        Assert.True(deserialized.NotifyShowPreview);
+        Assert.Equal(2600, deserialized.NotifyDurationMs);
+        Assert.False(deserialized.NotifySound);
+        Assert.Equal(30, deserialized.NotifyMaxCount);
+    }
+
+    [Fact]
+    public void ClockFormatter_RespectsAmPmSecondsAndCompactDate()
+    {
+        var dt = new DateTime(2026, 4, 15, 16, 7, 9);
+        var settings = new NotchSettings
+        {
+            TimeFormat = "12h",
+            ShowAmPm = true,
+            ShowSeconds = true,
+            CompactShowDate = true,
+            DateFormat = "ddd, MMM d"
+        };
+
+        string full = ClockFormatter.FormatCompactRight(dt, settings, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains("4:07:09", full);
+        Assert.Contains("PM", full);
+        Assert.Contains("Apr 15", full);
+
+        settings.ShowAmPm = false;
+        settings.ShowSeconds = false;
+        settings.CompactShowDate = false;
+        string minimal = ClockFormatter.FormatCompactRight(dt, settings, System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal("4:07", minimal);
+    }
+
+    [Fact]
+    public void AgentMonitorAndAudioMeter_SampleSafelyWithoutThrowing()
+    {
+        var agents = new AgentMonitorService();
+        var active = agents.PollAgents(out var completed);
+        Assert.NotNull(active);
+        Assert.NotNull(completed);
+
+        using var meter = new AudioMeterService();
+        var (peak, left, right) = meter.SampleLevels();
+        Assert.InRange(peak, 0f, 1f);
+        Assert.InRange(left, 0f, 1f);
+        Assert.InRange(right, 0f, 1f);
+    }
+
+    [Fact]
+    public void NotchSettings_IdleAndHoverTextDefaults_WorkCleanly()
+    {
+        var defaults = new NotchSettings();
+        Assert.Equal("Float Pixel", defaults.IdleText);
+        Assert.Equal(string.Empty, defaults.HoverText);
     }
 }

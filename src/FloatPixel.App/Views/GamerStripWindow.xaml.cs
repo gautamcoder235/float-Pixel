@@ -2,7 +2,10 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 using FloatPixel.Core.Services;
+using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 
 namespace FloatPixel.Views;
@@ -50,6 +53,8 @@ public partial class GamerStripWindow : Window
     private bool _networkInBits;
     private string _timeFormat = "system";
     private Rect? _targetBoundsDip;
+    private bool _hasAnimatedEntrance;
+    private bool _isClosing;
 
     [DllImport("user32.dll")]
     private static extern int GetWindowLong(IntPtr hwnd, int nIndex);
@@ -72,8 +77,113 @@ public partial class GamerStripWindow : Window
     public GamerStripWindow()
     {
         InitializeComponent();
+        SmoothReveal.RegisterGlobalPopupAnimations();
         SizeChanged += (_, _) => Reposition();
-        Loaded += (_, _) => Reposition();
+        Loaded += (_, _) =>
+        {
+            Reposition();
+            PlayEntranceAnimation();
+        };
+        IsVisibleChanged += (_, e) =>
+        {
+            if (e.NewValue is true)
+            {
+                _isClosing = false;
+                if (IsLoaded && !_hasAnimatedEntrance)
+                {
+                    PlayEntranceAnimation();
+                }
+            }
+            else
+            {
+                _hasAnimatedEntrance = false;
+            }
+        };
+    }
+
+    /// <summary>
+    /// Smoothly slides, scales, and fades the telemetry strip into view.
+    /// </summary>
+    public void PlayEntranceAnimation()
+    {
+        if (_hasAnimatedEntrance) return;
+        _hasAnimatedEntrance = true;
+        _isClosing = false;
+
+        if (SmoothReveal.ReduceMotion)
+        {
+            StripRoot.BeginAnimation(OpacityProperty, null);
+            StripScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            StripScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            StripTranslate.BeginAnimation(TranslateTransform.YProperty, null);
+            StripRoot.Opacity = 1.0;
+            StripScale.ScaleX = 1.0;
+            StripScale.ScaleY = 1.0;
+            StripTranslate.Y = 0.0;
+            return;
+        }
+
+        var ease = new ExponentialEase { Exponent = 4.5, EasingMode = EasingMode.EaseOut };
+        ease.Freeze();
+        var fadeDur = TimeSpan.FromMilliseconds(210);
+        var moveDur = TimeSpan.FromMilliseconds(240);
+
+        StripRoot.Opacity = 0.0;
+        StripScale.ScaleX = 0.94;
+        StripScale.ScaleY = 0.94;
+        StripTranslate.Y = -12.0;
+
+        var opAnim = new DoubleAnimation(0.0, 1.0, fadeDur) { EasingFunction = ease };
+        var sxAnim = new DoubleAnimation(0.94, 1.0, moveDur) { EasingFunction = ease };
+        var syAnim = new DoubleAnimation(0.94, 1.0, moveDur) { EasingFunction = ease };
+        var yAnim = new DoubleAnimation(-12.0, 0.0, moveDur) { EasingFunction = ease };
+        Timeline.SetDesiredFrameRate(opAnim, 120);
+        Timeline.SetDesiredFrameRate(sxAnim, 120);
+        Timeline.SetDesiredFrameRate(syAnim, 120);
+        Timeline.SetDesiredFrameRate(yAnim, 120);
+
+        StripRoot.BeginAnimation(OpacityProperty, opAnim, HandoffBehavior.SnapshotAndReplace);
+        StripScale.BeginAnimation(ScaleTransform.ScaleXProperty, sxAnim, HandoffBehavior.SnapshotAndReplace);
+        StripScale.BeginAnimation(ScaleTransform.ScaleYProperty, syAnim, HandoffBehavior.SnapshotAndReplace);
+        StripTranslate.BeginAnimation(TranslateTransform.YProperty, yAnim, HandoffBehavior.SnapshotAndReplace);
+    }
+
+    /// <summary>
+    /// Smoothly slides and fades the strip out before closing.
+    /// </summary>
+    public void CloseSmooth()
+    {
+        if (_isClosing) return;
+        _isClosing = true;
+
+        if (SmoothReveal.ReduceMotion || !IsVisible)
+        {
+            Close();
+            return;
+        }
+
+        var easeIn = new ExponentialEase { Exponent = 3.5, EasingMode = EasingMode.EaseIn };
+        easeIn.Freeze();
+        var dur = TimeSpan.FromMilliseconds(160);
+
+        var opAnim = new DoubleAnimation(0.0, dur) { EasingFunction = easeIn };
+        var sxAnim = new DoubleAnimation(0.94, dur) { EasingFunction = easeIn };
+        var syAnim = new DoubleAnimation(0.94, dur) { EasingFunction = easeIn };
+        var yAnim = new DoubleAnimation(-10.0, dur) { EasingFunction = easeIn };
+        Timeline.SetDesiredFrameRate(opAnim, 120);
+        Timeline.SetDesiredFrameRate(sxAnim, 120);
+        Timeline.SetDesiredFrameRate(syAnim, 120);
+        Timeline.SetDesiredFrameRate(yAnim, 120);
+
+        opAnim.Completed += (_, _) =>
+        {
+            try { Close(); } catch { }
+        };
+
+        StripRoot.BeginAnimation(OpacityProperty, opAnim, HandoffBehavior.SnapshotAndReplace);
+        StripScale.BeginAnimation(ScaleTransform.ScaleXProperty, sxAnim, HandoffBehavior.SnapshotAndReplace);
+        StripScale.BeginAnimation(ScaleTransform.ScaleYProperty, syAnim, HandoffBehavior.SnapshotAndReplace);
+        StripTranslate.BeginAnimation(TranslateTransform.YProperty, yAnim, HandoffBehavior.SnapshotAndReplace);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -138,22 +248,34 @@ public partial class GamerStripWindow : Window
             StripShell.Background = surfaceBrush;
         }
 
-        FpsPair.Visibility = _showFps ? Visibility.Visible : Visibility.Collapsed;
-        FrametimeText.Visibility = _showFrametime ? Visibility.Visible : Visibility.Collapsed;
+        SetSegmentVisible(FpsPair, _showFps);
+        SetSegmentVisible(FrametimeText, _showFrametime);
         FrametimeText.Margin = _showFps ? new Thickness(6, 0, 0, 0) : new Thickness(0);
-        FpsSegment.Visibility = (_showFps || _showFrametime) ? Visibility.Visible : Visibility.Collapsed;
+        SetSegmentVisible(FpsSegment, _showFps || _showFrametime);
 
-        CpuSegment.Visibility = _showCpu ? Visibility.Visible : Visibility.Collapsed;
-        GpuSegment.Visibility = _showGpu ? Visibility.Visible : Visibility.Collapsed;
-        RamSegment.Visibility = _showRam ? Visibility.Visible : Visibility.Collapsed;
+        SetSegmentVisible(CpuSegment, _showCpu);
+        SetSegmentVisible(GpuSegment, _showGpu);
+        SetSegmentVisible(RamSegment, _showRam);
 
-        NetSegment.Visibility = _showNetwork ? Visibility.Visible : Visibility.Collapsed;
-        NetUpText.Visibility = (_showNetwork && _showUpload) ? Visibility.Visible : Visibility.Collapsed;
+        SetSegmentVisible(NetSegment, _showNetwork);
+        SetSegmentVisible(NetUpText, _showNetwork && _showUpload);
 
-        ClockSegment.Visibility = _showClock ? Visibility.Visible : Visibility.Collapsed;
+        SetSegmentVisible(ClockSegment, _showClock);
 
         UpdateSegmentDividers();
         Reposition();
+    }
+
+    private void SetSegmentVisible(UIElement segment, bool show)
+    {
+        var target = show ? Visibility.Visible : Visibility.Collapsed;
+        if (segment.Visibility == target) return;
+
+        segment.Visibility = target;
+        if (show && IsLoaded && IsVisible)
+        {
+            SmoothReveal.FadeIn(segment, 0, 170);
+        }
     }
 
     /// <summary>
