@@ -131,14 +131,46 @@ public sealed class SystemControlService
     public Task<IReadOnlyList<BluetoothDeviceItem>> ListBluetoothDevicesAsync(bool includeDiscoverable = false)
         => WindowsRadioControlHelper.ListBluetoothDevicesAsync(includeDiscoverable);
 
-    public Task<bool> SetBluetoothDeviceConnectedAsync(BluetoothDeviceItem device, bool connect)
+    public Task<(bool Ok, string? Note)> SetBluetoothDeviceConnectedAsync(BluetoothDeviceItem device, bool connect)
         => WindowsRadioControlHelper.SetBluetoothDeviceConnectedAsync(device, connect);
 
     public bool ToggleNightLight() => WindowsRadioControlHelper.ToggleNightLight();
 
     public bool SetNightLightEnabled(bool enable) => WindowsRadioControlHelper.SetNightLightEnabled(enable);
 
-    public bool SetNightLightStrength(int strengthPercent) => WindowsRadioControlHelper.SetNightLightStrength(strengthPercent);
+    public bool SetNightLightStrength(int strengthPercent, bool autoEnable = false)
+        => WindowsRadioControlHelper.SetNightLightStrength(strengthPercent, autoEnable);
+
+    private int _pendingNightLight = -1;
+    private int _nightLightWorkerRunning;
+
+    public void SetNightLightStrengthQueued(int percent, bool autoEnable = true)
+    {
+        Interlocked.Exchange(ref _pendingNightLight, Math.Clamp(percent, 0, 100));
+        if (Interlocked.CompareExchange(ref _nightLightWorkerRunning, 1, 0) == 0)
+        {
+            _ = Task.Run(() =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        int next = Interlocked.Exchange(ref _pendingNightLight, -1);
+                        if (next < 0) break;
+                        SetNightLightStrength(next, autoEnable);
+                    }
+                }
+                finally
+                {
+                    Interlocked.Exchange(ref _nightLightWorkerRunning, 0);
+                    if (Volatile.Read(ref _pendingNightLight) >= 0)
+                    {
+                        SetNightLightStrengthQueued(Volatile.Read(ref _pendingNightLight), autoEnable);
+                    }
+                }
+            });
+        }
+    }
 
     public bool SetDefaultOutputDevice(string deviceId)
     {

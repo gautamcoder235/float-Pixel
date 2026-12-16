@@ -592,14 +592,13 @@ public partial class MainWindow : Window
         };
         PanelControls.BluetoothDeviceActionRequested += async (_, req) =>
         {
-            await _controls.SetBluetoothDeviceConnectedAsync(req.Device, req.Connect);
-            await Task.Delay(450);
+            var (ok, note) = await _controls.SetBluetoothDeviceConnectedAsync(req.Device, req.Connect);
             var snap = await _controls.ReadSnapshotAsync();
             ApplyControlSnapshot(snap);
             if (PanelControls.IsBluetoothOverlayOpen)
             {
                 var devs = await _controls.ListBluetoothDevicesAsync(includeDiscoverable: false);
-                PanelControls.ShowBluetoothDevicesOverlay(devs, snap.BluetoothOn, snap.BluetoothAvailable, _loc);
+                PanelControls.ShowBluetoothDevicesOverlay(devs, snap.BluetoothOn, snap.BluetoothAvailable, _loc, ok ? null : note);
             }
         };
         PanelControls.NightLightClicked += async (_, _) =>
@@ -616,11 +615,9 @@ public partial class MainWindow : Window
                 PanelControls.ShowNightLightOverlay();
             }
         };
-        PanelControls.NightLightStrengthChanged += async (_, pct) =>
+        PanelControls.NightLightStrengthChanged += (_, pct) =>
         {
-            _controls.SetNightLightStrength(pct);
-            var snap = await _controls.ReadSnapshotAsync();
-            PanelControls.ApplySnapshot(snap, _focusRunning, _loc);
+            _controls.SetNightLightStrengthQueued(pct, autoEnable: true);
         };
         PanelControls.FocusClicked += (_, _) => ToggleFocusTimer();
         PanelControls.MuteClicked += async (_, _) =>

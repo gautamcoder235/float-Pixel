@@ -42,12 +42,19 @@ public static class WindowsRadioControlHelper
     private const uint WlanAvailableNetworkConnected = 0x00000001;
     private const uint WlanAvailableNetworkHasProfile = 0x00000002;
 
-    private static readonly Guid[] BluetoothAudioControlServiceGuids =
+    private static readonly Guid KsPropSetIdBtAudio = new("7FA06C40-B8F6-4C7E-8556-E8C33A12E54D");
+    private const uint IoCtlKsProperty = 0x002F0003;
+    private const uint KsPropertyTypeGet = 0x00000001;
+    private const uint KsPropertyOneShotReconnect = 0;
+    private const uint KsPropertyOneShotDisconnect = 1;
+
+    private static readonly Guid[] BluetoothAudioControlInterfaceGuids =
     [
         new("0000110B-0000-1000-8000-00805F9B34FB"), // Audio Sink (A2DP)
         new("0000111E-0000-1000-8000-00805F9B34FB"), // Handsfree (HFP)
-        new("00001108-0000-1000-8000-00805F9B34FB"), // Headset (HSP)
-        new("0000110C-0000-1000-8000-00805F9B34FB")  // AV Remote Control Target
+        new("6994AD04-93EF-11D0-A3CC-00A0C9223196"), // KSCATEGORY_AUDIO
+        new("E630310C-1733-42BB-9847-7E45D1A27490"), // BthA2dp Control
+        new("EE39CC43-D390-49CB-A3F2-5F221581E91F")  // BthHfp/A2DP Control
     ];
 
     public static NightLightState ReadNightLightState()
@@ -99,10 +106,17 @@ public static class WindowsRadioControlHelper
         }
     }
 
-    public static bool SetNightLightStrength(int strengthPercent)
+    private static long _lastCloudStoreTimestamp;
+
+    public static bool SetNightLightStrength(int strengthPercent, bool autoEnable = false)
     {
         try
         {
+            if (autoEnable && !ReadNightLightState().IsOn)
+            {
+                SetNightLightEnabled(true);
+            }
+
             using var key = Registry.CurrentUser.OpenSubKey(NightLightSettingsSubKey, writable: true);
             if (key?.GetValue("Data") is not byte[] current) return false;
 
@@ -208,13 +222,24 @@ public static class WindowsRadioControlHelper
 
     private static void BumpCloudStoreTimestamp(byte[] buffer)
     {
-        for (int i = 10; i < 15 && i < buffer.Length; i++)
+        if (buffer.Length < 15) return;
+
+        long nowUnix = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        long prev, nextTs;
+        do
         {
-            if (buffer[i] != 0xFF)
-            {
-                buffer[i]++;
-                return;
-            }
+            prev = Volatile.Read(ref _lastCloudStoreTimestamp);
+            nextTs = Math.Max(nowUnix, prev + 1);
+        }
+        while (Interlocked.CompareExchange(ref _lastCloudStoreTimestamp, nextTs, prev) != prev);
+
+        // Windows CloudStore stores a 5-byte LEB128 Unix epoch timestamp at bytes [10..14].
+        ulong v = (ulong)nextTs;
+        for (int i = 0; i < 5; i++)
+        {
+            byte chunk = (byte)(v & 0x7F);
+            v >>= 7;
+            buffer[10 + i] = i < 4 ? (byte)(chunk | 0x80) : chunk;
         }
     }
 
@@ -516,8 +541,25 @@ public static class WindowsRadioControlHelper
             .ToList();
     }
 
-    public static async Task<bool> SetBluetoothDeviceConnectedAsync(BluetoothDeviceItem device, bool connect)
+    public static string FormatBluetoothMacHex(ulong address) => address.ToString("X12");
+
+    public static async Task<(bool Ok, string? Note)> SetBluetoothDeviceConnectedAsync(BluetoothDeviceItem device, bool connect)
     {
+        if (connect)
+        {
+            try
+            {
+                var radios = await Windows.Devices.Radios.Radio.GetRadiosAsync();
+                var btRadio = radios.FirstOrDefault(r => r.Kind == Windows.Devices.Radios.RadioKind.Bluetooth);
+                if (btRadio is not null && btRadio.State != Windows.Devices.Radios.RadioState.On)
+                {
+                    await btRadio.SetStateAsync(Windows.Devices.Radios.RadioState.On);
+                    await Task.Delay(550).ConfigureAwait(false);
+                }
+            }
+            catch { }
+        }
+
         if (!device.IsPaired && connect && !string.IsNullOrWhiteSpace(device.Id) && !device.Id.StartsWith("addr:", StringComparison.Ordinal))
         {
             try
@@ -529,44 +571,142 @@ public static class WindowsRadioControlHelper
                     if (pairRes.Status != DevicePairingResultStatus.Paired &&
                         pairRes.Status != DevicePairingResultStatus.AlreadyPaired)
                     {
-                        return false;
+                        return (false, "Pairing was canceled or refused.");
                     }
                 }
             }
             catch
             {
-                return false;
+                return (false, "Could not pair device.");
             }
         }
 
-        if (device.Address == 0) return false;
+        if (device.Address == 0) return (false, "Bluetooth address unavailable.");
 
-        return await Task.Run(() =>
+        string macHex = FormatBluetoothMacHex(device.Address);
+
+        // Layer 1: Windows Bluetooth Audio One-Shot Reconnect/Disconnect IOCTL (A2DP / HFP)
+        bool ioctlIssued = await SendBtAudioOneShotAsync(macHex, connect).ConfigureAwait(false);
+
+        // Layer 2: Wake / initiate ACL + SDP/RFCOMM or GATT connection via WinRT
+        if (connect)
         {
-            var devInfo = new BLUETOOTH_DEVICE_INFO
+            await TryTriggerWinRtBluetoothConnectAsync(device).ConfigureAwait(false);
+            if (!ioctlIssued)
+            {
+                ioctlIssued = await SendBtAudioOneShotAsync(macHex, connect: true).ConfigureAwait(false);
+            }
+        }
+
+        // Poll live connection status so we reflect hardware completion accurately
+        for (int i = 0; i < 8; i++)
+        {
+            await Task.Delay(300).ConfigureAwait(false);
+            if (IsBluetoothDeviceConnected(device.Address) == connect)
+            {
+                return (true, null);
+            }
+        }
+
+        bool finalState = IsBluetoothDeviceConnected(device.Address);
+        if (finalState == connect) return (true, null);
+
+        return connect
+            ? (false, "Make sure the device is turned on and nearby.")
+            : (ioctlIssued, ioctlIssued ? null : "Could not disconnect device.");
+    }
+
+    private static bool IsBluetoothDeviceConnected(ulong address)
+    {
+        try
+        {
+            var info = new BLUETOOTH_DEVICE_INFO
             {
                 dwSize = (uint)Marshal.SizeOf<BLUETOOTH_DEVICE_INFO>(),
-                Address = device.Address
+                Address = address
             };
-
-            if (BluetoothGetDeviceInfo(IntPtr.Zero, ref devInfo) != 0)
+            if (BluetoothGetDeviceInfo(IntPtr.Zero, ref info) == 0 && info.fConnected)
             {
-                devInfo.Address = device.Address;
+                return true;
             }
+        }
+        catch { }
+        return false;
+    }
 
-            uint flag = connect ? 1u : 0u;
-            bool anySuccess = false;
-            foreach (var guid in BluetoothAudioControlServiceGuids)
+    private static async Task<bool> SendBtAudioOneShotAsync(string macHex, bool connect)
+    {
+        bool anySucceeded = false;
+        try
+        {
+            string filter = string.Join(" OR ", BluetoothAudioControlInterfaceGuids.Select(g => $"System.Devices.InterfaceClassGuid:=\"{{{g}}}\""));
+            var interfaces = await DeviceInformation.FindAllAsync(filter);
+
+            await Task.Run(() =>
             {
-                var svc = guid;
-                uint err = BluetoothSetServiceState(IntPtr.Zero, ref devInfo, ref svc, flag);
-                if (err == 0)
+                var prop = new KSPROPERTY
                 {
-                    anySuccess = true;
+                    Set = KsPropSetIdBtAudio,
+                    Id = connect ? KsPropertyOneShotReconnect : KsPropertyOneShotDisconnect,
+                    Flags = KsPropertyTypeGet
+                };
+
+                foreach (var iface in interfaces)
+                {
+                    if (!iface.Id.Contains(macHex, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!iface.Id.Contains("BTHENUM", StringComparison.OrdinalIgnoreCase)) continue;
+
+                    IntPtr handle = CreateFileW(iface.Id, 0xC0000000 /* GENERIC_READ | GENERIC_WRITE */, 3 /* READ | WRITE */, IntPtr.Zero, 3 /* OPEN_EXISTING */, 0, IntPtr.Zero);
+                    if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+                    {
+                        handle = CreateFileW(iface.Id, 0x80000000 /* GENERIC_READ */, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+                    }
+                    if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+                    {
+                        handle = CreateFileW(iface.Id, 0, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+                    }
+                    if (handle == IntPtr.Zero || handle == new IntPtr(-1)) continue;
+
+                    try
+                    {
+                        if (DeviceIoControl(handle, IoCtlKsProperty, ref prop, (uint)Marshal.SizeOf<KSPROPERTY>(), IntPtr.Zero, 0, out _, IntPtr.Zero))
+                        {
+                            anySucceeded = true;
+                        }
+                    }
+                    finally
+                    {
+                        CloseHandle(handle);
+                    }
                 }
+            }).ConfigureAwait(false);
+        }
+        catch { }
+        return anySucceeded;
+    }
+
+    private static async Task TryTriggerWinRtBluetoothConnectAsync(BluetoothDeviceItem device)
+    {
+        try
+        {
+            using var bt = await BluetoothDevice.FromBluetoothAddressAsync(device.Address);
+            if (bt is not null)
+            {
+                _ = await bt.GetRfcommServicesAsync(BluetoothCacheMode.Uncached);
+                return;
             }
-            return anySuccess;
-        }).ConfigureAwait(false);
+        }
+        catch { }
+
+        try
+        {
+            using var le = await BluetoothLEDevice.FromBluetoothAddressAsync(device.Address);
+            if (le is not null)
+            {
+                _ = await le.GetGattServicesAsync(BluetoothCacheMode.Uncached);
+            }
+        }
+        catch { }
     }
 
     private static void MergeAepDevices(
@@ -720,12 +860,39 @@ public static class WindowsRadioControlHelper
     [DllImport("bthprops.cpl", SetLastError = true)]
     private static extern uint BluetoothGetDeviceInfo(IntPtr hRadio, ref BLUETOOTH_DEVICE_INFO pbtdi);
 
-    [DllImport("bthprops.cpl", SetLastError = true)]
-    private static extern uint BluetoothSetServiceState(
-        IntPtr hRadio,
-        ref BLUETOOTH_DEVICE_INFO pbtdi,
-        ref Guid pGuidService,
-        uint dwServiceFlags);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateFileW(
+        string lpFileName,
+        uint dwDesiredAccess,
+        uint dwShareMode,
+        IntPtr lpSecurityAttributes,
+        uint dwCreationDisposition,
+        uint dwFlagsAndAttributes,
+        IntPtr hTemplateFile);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(
+        IntPtr hDevice,
+        uint dwIoControlCode,
+        ref KSPROPERTY lpInBuffer,
+        uint nInBufferSize,
+        IntPtr lpOutBuffer,
+        uint nOutBufferSize,
+        out uint lpBytesReturned,
+        IntPtr lpOverlapped);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr hObject);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KSPROPERTY
+    {
+        public Guid Set;
+        public uint Id;
+        public uint Flags;
+    }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct WLAN_INTERFACE_INFO

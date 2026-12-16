@@ -18,6 +18,7 @@ public partial class ControlsPanelView : UserControl
     private enum OverlayKind { None, Wifi, Bluetooth, NightLight, Sound, Power }
 
     private static readonly Geometry CheckGeometry = Geometry.Parse("M20,6 L9,17 L4,12");
+    private static readonly Geometry MoonGeometry = Geometry.Parse("M12,3 A6,6 0 0,0 21,12 A9,9 0 1,1 12,3 Z");
     private static readonly Geometry WifiGeometry = Geometry.Parse("M12,20 H12.01 M8.5,16.429 A5,5 0 0,1 15.5,16.429 M5,12.859 A10,10 0 0,1 19,12.859 M2,8.82 A15,15 0 0,1 22,8.82");
     private static readonly Geometry LockGeometry = Geometry.Parse("M7,11 V7 A5,5 0 0,1 17,7 V11 M5,11 H19 A2,2 0 0,1 21,13 V20 A2,2 0 0,1 19,22 H5 A2,2 0 0,1 3,20 V13 A2,2 0 0,1 5,11 Z");
     private static readonly Geometry HeadphonesGeometry = Geometry.Parse("M3,18 V12 A9,9 0 0,1 21,12 V18 M21,19 A2,2 0 0,1 19,21 H18 A2,2 0 0,1 16,19 V16 A2,2 0 0,1 18,14 H21 Z M3,19 A2,2 0 0,0 5,21 H6 A2,2 0 0,0 8,19 V16 A2,2 0 0,0 6,14 H3 Z");
@@ -440,9 +441,7 @@ public partial class ControlsPanelView : UserControl
                 var actionBtn = new System.Windows.Controls.Button
                 {
                     Content = net.IsConnected ? (loc?.T("Disconnect") ?? "Disconnect") : (loc?.T("Connect") ?? "Connect"),
-                    Style = (Style)System.Windows.Application.Current.FindResource(net.IsConnected ? "PillBtnStyle" : "WhitePillBtnStyle"),
-                    Padding = new Thickness(10, 4, 10, 4),
-                    FontSize = 11,
+                    Style = (Style)FindResource(net.IsConnected ? "OverlayActionBtnStyle" : "OverlayActionPrimaryBtnStyle"),
                     VerticalAlignment = VerticalAlignment.Center,
                     Margin = new Thickness(8, 0, 0, 0)
                 };
@@ -451,11 +450,15 @@ public partial class ControlsPanelView : UserControl
                 {
                     if (capturedNet.IsConnected)
                     {
+                        actionBtn.IsEnabled = false;
+                        actionBtn.Content = loc?.T("Disconnecting…") ?? "Disconnecting…";
                         WifiDisconnectRequested?.Invoke(this, EventArgs.Empty);
                     }
                     else if (capturedNet.HasProfile || !capturedNet.IsSecured)
                     {
                         _expandedPasswordSsid = null;
+                        actionBtn.IsEnabled = false;
+                        actionBtn.Content = loc?.T("Connecting…") ?? "Connecting…";
                         WifiConnectRequested?.Invoke(this, (capturedNet.Ssid, null));
                     }
                     else
@@ -489,9 +492,7 @@ public partial class ControlsPanelView : UserControl
                     var connectWithKeyBtn = new System.Windows.Controls.Button
                     {
                         Content = loc?.T("Join") ?? "Join",
-                        Style = (Style)System.Windows.Application.Current.FindResource("WhitePillBtnStyle"),
-                        Padding = new Thickness(10, 4, 10, 4),
-                        FontSize = 11,
+                        Style = (Style)FindResource("OverlayActionPrimaryBtnStyle"),
                         Margin = new Thickness(6, 0, 0, 0)
                     };
                     connectWithKeyBtn.Click += (_, _) =>
@@ -543,7 +544,8 @@ public partial class ControlsPanelView : UserControl
         IReadOnlyList<BluetoothDeviceItem> devices,
         bool btOn,
         bool btAvailable,
-        LocalizationService? loc)
+        LocalizationService? loc,
+        string? statusNote = null)
     {
         loc ??= _lastLoc;
         _activeOverlayKind = OverlayKind.Bluetooth;
@@ -560,6 +562,17 @@ public partial class ControlsPanelView : UserControl
             onSettingsClicked: () => OpenWindowsSettingsRequested?.Invoke(this, "ms-settings:bluetooth"));
 
         OverlayItemsPanel.Children.Clear();
+        if (!string.IsNullOrWhiteSpace(statusNote))
+        {
+            OverlayItemsPanel.Children.Add(new TextBlock
+            {
+                Text = statusNote,
+                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B)),
+                FontSize = 11,
+                Margin = new Thickness(2, 0, 2, 6),
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
 
         var primaryBrush = (Brush)System.Windows.Application.Current.FindResource("TextPrimaryBrush");
         var secondaryBrush = (Brush)System.Windows.Application.Current.FindResource("TextSecondaryBrush");
@@ -662,14 +675,19 @@ public partial class ControlsPanelView : UserControl
                         Content = dev.IsConnected
                             ? (loc?.T("Disconnect") ?? "Disconnect")
                             : (dev.IsPaired ? (loc?.T("Connect") ?? "Connect") : (loc?.T("Pair") ?? "Pair")),
-                        Style = (Style)System.Windows.Application.Current.FindResource(dev.IsConnected ? "PillBtnStyle" : "WhitePillBtnStyle"),
-                        Padding = new Thickness(10, 4, 10, 4),
-                        FontSize = 11,
+                        Style = (Style)FindResource(dev.IsConnected ? "OverlayActionBtnStyle" : "OverlayActionPrimaryBtnStyle"),
                         VerticalAlignment = VerticalAlignment.Center,
                         Margin = new Thickness(8, 0, 0, 0)
                     };
                     var captured = dev;
-                    actionBtn.Click += (_, _) => BluetoothDeviceActionRequested?.Invoke(this, (captured, !captured.IsConnected));
+                    actionBtn.Click += (_, _) =>
+                    {
+                        actionBtn.IsEnabled = false;
+                        actionBtn.Content = captured.IsConnected
+                            ? (loc?.T("Disconnecting…") ?? "Disconnecting…")
+                            : (loc?.T("Connecting…") ?? "Connecting…");
+                        BluetoothDeviceActionRequested?.Invoke(this, (captured, !captured.IsConnected));
+                    };
                     Grid.SetColumn(actionBtn, 2);
                     row.Children.Add(actionBtn);
                 }
@@ -718,7 +736,7 @@ public partial class ControlsPanelView : UserControl
         };
 
         var stack = new StackPanel();
-        var topRow = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+        var topRow = new Grid { Margin = new Thickness(0, 0, 0, 10) };
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
@@ -733,30 +751,135 @@ public partial class ControlsPanelView : UserControl
         var pctLabel = new TextBlock
         {
             Text = $"{strength}%",
-            Foreground = subtleBrush,
-            FontSize = 11.5,
+            Foreground = primaryBrush,
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center
         };
         Grid.SetColumn(pctLabel, 1);
         topRow.Children.Add(pctLabel);
         stack.Children.Add(topRow);
 
-        var slider = new System.Windows.Controls.Slider
+        var whitePillBrush = (Brush)System.Windows.Application.Current.FindResource("WhitePillBgBrush");
+        var secondaryBrush = (Brush)System.Windows.Application.Current.FindResource("TextSecondaryBrush");
+        var inverseBrush = (Brush)System.Windows.Application.Current.FindResource("TextInverseBrush");
+
+        var nlTrack = new Border
         {
-            Minimum = 0,
-            Maximum = 100,
-            Value = strength,
-            IsSnapToTickEnabled = true,
-            TickFrequency = 2,
+            Height = 42,
+            Background = cardBg,
+            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            ClipToBounds = true,
             Cursor = System.Windows.Input.Cursors.Hand
         };
-        slider.ValueChanged += (_, args) =>
+        nlTrack.SizeChanged += (_, _) =>
         {
-            int val = (int)Math.Round(args.NewValue);
-            pctLabel.Text = $"{val}%";
-            NightLightStrengthChanged?.Invoke(this, val);
+            if (nlTrack.ActualWidth > 1 && nlTrack.ActualHeight > 1)
+            {
+                var clip = new RectangleGeometry(new Rect(0, 0, nlTrack.ActualWidth, nlTrack.ActualHeight), 12, 12);
+                clip.Freeze();
+                nlTrack.Clip = clip;
+            }
         };
-        stack.Children.Add(slider);
+
+        var fillScale = new ScaleTransform(Math.Clamp(strength / 100.0, 0.0, 1.0), 1.0);
+        var nlFill = new Border
+        {
+            Height = 42,
+            Background = whitePillBrush,
+            CornerRadius = new CornerRadius(12),
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Stretch,
+            RenderTransformOrigin = new System.Windows.Point(0.0, 0.5),
+            RenderTransform = fillScale
+        };
+
+        var iconPath = new System.Windows.Shapes.Path
+        {
+            Width = 17,
+            Height = 17,
+            Stretch = Stretch.Uniform,
+            Stroke = strength >= 8 ? inverseBrush : secondaryBrush,
+            StrokeThickness = 1.85,
+            StrokeLineJoin = PenLineJoin.Round,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(13, 0, 0, 0),
+            IsHitTestVisible = false,
+            Data = MoonGeometry
+        };
+
+        var trackGrid = new Grid();
+        trackGrid.Children.Add(nlFill);
+        trackGrid.Children.Add(iconPath);
+        nlTrack.Child = trackGrid;
+        System.Windows.Automation.AutomationProperties.SetAutomationId(nlTrack, "NightLightStrengthBar");
+
+        int currentVal = strength;
+        bool isDraggingNl = false;
+
+        void ApplyBarValue(int nextPct)
+        {
+            nextPct = Math.Clamp(nextPct, 0, 100);
+            fillScale.ScaleX = nextPct / 100.0;
+            pctLabel.Text = $"{nextPct}%";
+            iconPath.Stroke = nextPct >= 8 ? inverseBrush : secondaryBrush;
+
+            if (nextPct == currentVal) return;
+            currentVal = nextPct;
+
+            if (_lastSnapshot is not null)
+            {
+                _lastSnapshot = _lastSnapshot with { NightLightOn = true, NightLightStrength = nextPct };
+                ApplyControlTileState(
+                    TileNightLight, TileNightLightIcon, TileNightLightTitle, TileNightLightSub,
+                    isActive: true,
+                    subtitle: $"{(loc?.T("On") ?? "On")} · {nextPct}%",
+                    TileNightLightChevron);
+                OverlayToggleBtn.Content = loc?.T("On") ?? "On";
+                OverlayToggleBtn.Style = (Style)FindResource("OverlayActionPrimaryBtnStyle");
+                OverlayToggleBtn.Background = (Brush)System.Windows.Application.Current.FindResource("TileActiveBlueBrush");
+                OverlayToggleBtn.Foreground = Brushes.White;
+            }
+            NightLightStrengthChanged?.Invoke(this, nextPct);
+        }
+
+        void UpdateFromPointer(System.Windows.Input.MouseEventArgs e)
+        {
+            double w = Math.Max(1.0, nlTrack.ActualWidth);
+            double x = e.GetPosition(nlTrack).X;
+            ApplyBarValue((int)Math.Round(Math.Clamp(x / w, 0.0, 1.0) * 100.0));
+        }
+
+        nlTrack.MouseLeftButtonDown += (_, e) =>
+        {
+            e.Handled = true;
+            isDraggingNl = true;
+            nlTrack.CaptureMouse();
+            UpdateFromPointer(e);
+        };
+        nlTrack.MouseMove += (_, e) =>
+        {
+            if (isDraggingNl && e.LeftButton == MouseButtonState.Pressed) UpdateFromPointer(e);
+        };
+        nlTrack.MouseLeftButtonUp += (_, e) =>
+        {
+            if (!isDraggingNl) return;
+            isDraggingNl = false;
+            nlTrack.ReleaseMouseCapture();
+            UpdateFromPointer(e);
+        };
+        nlTrack.LostMouseCapture += (_, _) => isDraggingNl = false;
+        nlTrack.MouseWheel += (_, e) =>
+        {
+            e.Handled = true;
+            ApplyBarValue(currentVal + (e.Delta > 0 ? 4 : -4));
+        };
+
+        stack.Children.Add(nlTrack);
 
         stack.Children.Add(new TextBlock
         {
@@ -823,7 +946,7 @@ public partial class ControlsPanelView : UserControl
         if (showToggle && onToggle is not null)
         {
             OverlayToggleBtn.Content = isOn ? onText : offText;
-            OverlayToggleBtn.Style = (Style)System.Windows.Application.Current.FindResource(isOn ? "WhitePillBtnStyle" : "PillBtnStyle");
+            OverlayToggleBtn.Style = (Style)FindResource(isOn ? "OverlayActionPrimaryBtnStyle" : "OverlayActionBtnStyle");
             OverlayToggleBtn.Background = isOn
                 ? (Brush)System.Windows.Application.Current.FindResource("TileActiveBlueBrush")
                 : (Brush)System.Windows.Application.Current.FindResource("SliderTrackBrush");
@@ -872,7 +995,7 @@ public partial class ControlsPanelView : UserControl
         var btn = new System.Windows.Controls.Button
         {
             Content = ctaText,
-            Style = (Style)System.Windows.Application.Current.FindResource("WhitePillBtnStyle"),
+            Style = (Style)FindResource("OverlayActionPrimaryBtnStyle"),
             Padding = new Thickness(14, 6, 14, 6),
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center
         };

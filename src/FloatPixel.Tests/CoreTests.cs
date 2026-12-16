@@ -443,6 +443,11 @@ public class CoreTests
         ];
         byte[] warmerSettings = WindowsRadioControlHelper.BuildNightLightSettingsBytes(sampleSettings, 70)!;
         Assert.InRange(WindowsRadioControlHelper.ReadNightLightStrengthPercent(warmerSettings), 68, 72);
+
+        // Consecutive updates must produce strictly monotonic valid 5-byte LEB128 CloudStore timestamps.
+        byte[] warmerNext = WindowsRadioControlHelper.BuildNightLightSettingsBytes(warmerSettings, 85)!;
+        Assert.NotEqual(warmerSettings[10..15], warmerNext[10..15]);
+        Assert.True((warmerNext[10] & 0x80) != 0 && (warmerNext[14] & 0x80) == 0);
     }
 
     [Fact]
@@ -452,5 +457,12 @@ public class CoreTests
         Assert.Contains("-offset_x 100 -offset_y 50 -video_size 1920x1080", args);
         Assert.Contains("-c:v libx264", args);
         Assert.Contains("\"C:\\Temp\\clip.mp4\"", args);
+    }
+
+    [Fact]
+    public void WindowsRadioControlHelper_FormatBluetoothMacHex_Formats12HexDigits()
+    {
+        Assert.Equal("3CB0ED398CBC", WindowsRadioControlHelper.FormatBluetoothMacHex(0x3CB0ED398CBCUL));
+        Assert.Equal("000011223344", WindowsRadioControlHelper.FormatBluetoothMacHex(0x11223344UL));
     }
 }
