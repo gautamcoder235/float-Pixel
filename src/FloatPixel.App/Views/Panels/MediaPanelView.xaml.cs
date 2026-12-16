@@ -148,7 +148,6 @@ public partial class MediaPanelView : UserControl
             if (albumArt is not null)
             {
                 MediaAlbumImg.Source = albumArt;
-                MediaAmbientBg.Source = albumArt;
             }
 
             if (!_isScrubbing)

@@ -33,16 +33,17 @@ public readonly record struct SpringSpec(double Stiffness, double Damping)
 /// </summary>
 public static class SpringPresets
 {
-    public static readonly SpringSpec ExpandArrival = new(275.0, 27.8);
-    public static readonly SpringSpec CollapseDeparture = new(370.0, 38.5);
-    public static readonly SpringSpec CompactResize = new(245.0, 30.0);
-    public static readonly SpringSpec HudMorph = new(330.0, 32.5);
-    public static readonly SpringSpec HoverBreath = new(380.0, 26.5);
-    public static readonly SpringSpec OpacityGlide = new(280.0, 33.5);
-    public static readonly SpringSpec Fade = new(340.0, 36.8);
-    public static readonly SpringSpec PanelSwitch = new(520.0, 42.0);
-    public static readonly SpringSpec TabProgress = new(390.0, 34.5);
-    public static readonly SpringSpec TabIndicator = new(440.0, 30.5);
+    public static readonly SpringSpec CapsuleMorph = new(195.0, 27.9);
+    public static readonly SpringSpec ExpandArrival = new(240.0, 29.5);
+    public static readonly SpringSpec CollapseDeparture = new(260.0, 32.2);
+    public static readonly SpringSpec CompactResize = new(235.0, 30.5);
+    public static readonly SpringSpec HudMorph = new(290.0, 33.8);
+    public static readonly SpringSpec HoverBreath = new(340.0, 28.0);
+    public static readonly SpringSpec OpacityGlide = new(260.0, 32.0);
+    public static readonly SpringSpec Fade = new(320.0, 35.5);
+    public static readonly SpringSpec PanelSwitch = new(440.0, 40.0);
+    public static readonly SpringSpec TabProgress = new(360.0, 35.0);
+    public static readonly SpringSpec TabIndicator = new(410.0, 31.5);
 }
 
 /// <summary>

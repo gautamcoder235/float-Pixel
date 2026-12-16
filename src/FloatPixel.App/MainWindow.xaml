@@ -40,7 +40,7 @@
                     BorderBrush="{StaticResource IslandBorderBrush}"
                     BorderThickness="1"
                     CornerRadius="{StaticResource RadiusCompact}"
-                    Padding="12,4"
+                    Padding="0"
                     Width="216"
                     Height="36"
                     ClipToBounds="True"
@@ -49,9 +49,17 @@
                     SnapsToDevicePixels="False"
                     UseLayoutRounding="False">
         <Grid>
+            <!-- FULL-BLEED AMBIENT ALBUM BACKDROP (fills 100% of capsule pixels on Music tab) -->
+            <Grid x:Name="IslandAmbientBackdrop" Visibility="Hidden" Opacity="0" IsHitTestVisible="False">
+                <Image x:Name="IslandAmbientArtImg" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality" Opacity="0.55"/>
+                <Border Background="#640A0A0E"/>
+            </Grid>
+
             <!-- SLIM STRIP WHEN COVERED (IslandMode.Slim) -->
             <Border x:Name="SlimStripView"
-                    Visibility="Collapsed"
+                    Visibility="Hidden"
+                    IsHitTestVisible="False"
+                    Opacity="0"
                     Width="188" Height="10"
                     Background="{StaticResource IslandSurfaceBrush}"
                     CornerRadius="{StaticResource RadiusSlim}"
@@ -59,7 +67,7 @@
                     MouseLeftButtonUp="CompactView_Click"/>
 
             <!-- TRANSIENT HUD PILL (IslandMode.Hud / HudKind) -->
-            <Grid x:Name="HudView" Visibility="Collapsed" Height="26" MinWidth="220">
+            <Grid x:Name="HudView" Visibility="Hidden" IsHitTestVisible="False" Opacity="0" Height="26" Width="236" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
@@ -74,7 +82,11 @@
             </Grid>
 
             <!-- COMPACT PILL VIEW (IslandMode.Compact) -->
-            <Grid x:Name="CompactView" Height="26" MinWidth="192" MouseLeftButtonUp="CompactView_Click" Cursor="Hand">
+            <Grid x:Name="CompactView" Height="26" MinWidth="192" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  MouseLeftButtonUp="CompactView_Click" Cursor="Hand" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="CompactViewScale" ScaleX="1" ScaleY="1"/>
+                </Grid.RenderTransform>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
@@ -136,8 +148,12 @@
                            VerticalAlignment="Center"/>
             </Grid>
 
-            <!-- EXPANDED CARD VIEW (Fixed 516x264 so shell springs clip without child reflow) -->
-            <StackPanel x:Name="ExpandedView" Visibility="Collapsed" Width="516" Height="264" Margin="4,4,4,8" HorizontalAlignment="Center" VerticalAlignment="Top">
+            <!-- EXPANDED CARD VIEW (Pre-warmed Hidden, fixed 516x264 so morph clips continuously without reflow or black frame) -->
+            <StackPanel x:Name="ExpandedView" Visibility="Hidden" IsHitTestVisible="False" Opacity="0"
+                        Width="516" Height="264" Margin="14,7,14,7" HorizontalAlignment="Center" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.0">
+                <StackPanel.RenderTransform>
+                    <ScaleTransform x:Name="ExpandedViewScale" ScaleX="1" ScaleY="1"/>
+                </StackPanel.RenderTransform>
                 <!-- TOP ICON HEADER (12 CardPanel Tabs + Divider + Settings + Sliding Active Indicator) -->
                 <Grid x:Name="TabHeaderGrid" Height="32" Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>

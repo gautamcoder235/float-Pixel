@@ -3,18 +3,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Height="218">
     <Grid>
-        <!-- Ambient blurred album art backdrop (original AlbumBackground layer) -->
-        <Border CornerRadius="{StaticResource RadiusCard}" ClipToBounds="True">
-            <Grid>
-                <Image x:Name="MediaAmbientBg" Stretch="UniformToFill" Opacity="0.28">
-                    <Image.Effect>
-                        <BlurEffect Radius="45"/>
-                    </Image.Effect>
-                </Image>
-                <Border Background="{StaticResource AmbientDimOverlayBrush}"/>
-            </Grid>
-        </Border>
-
         <Grid Margin="12,8">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
