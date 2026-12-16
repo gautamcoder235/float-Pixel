@@ -86,7 +86,7 @@ public partial class App : System.Windows.Application
         {
             if (_islandWindow is not null)
             {
-                await _islandWindow.TriggerObsFromTrayAsync();
+                await _islandWindow.ToggleRecordActionAsync();
             }
         });
 

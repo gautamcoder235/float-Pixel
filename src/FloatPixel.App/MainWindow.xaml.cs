@@ -55,6 +55,7 @@ public partial class MainWindow : Window
     private readonly NotificationService _notifications = new();
     private readonly DeckServerService _deck = new();
     private readonly ObsWebSocketService _obs = new();
+    private readonly ScreenRecorderService _recorder = new();
     private readonly TwitchChatService _twitchChat = new();
     private readonly WindowEnumeratorService _windowEnumerator = new();
     private readonly StartupService _startup = new();
@@ -214,7 +215,7 @@ public partial class MainWindow : Window
         _focusRemainingSeconds > 0 &&
         _focusRemainingSeconds < Math.Max(1, _settings.FocusMinutes) * 60;
     public bool IsObsConnected => _obs.IsConnected;
-    public bool IsObsRecording => _lastObsStatus?.IsRecording ?? false;
+    public bool IsObsRecording => (_lastObsStatus?.IsRecording ?? false) || _recorder.IsRecording;
 
     public MainWindow()
     {
@@ -650,19 +651,9 @@ public partial class MainWindow : Window
             try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch { }
         };
 
-        PanelLauncher.ScreenshotClicked += (_, _) => CaptureScreenshot();
-        PanelLauncher.SnipClicked += (_, _) => { try { Process.Start(new ProcessStartInfo("ms-screenclip:") { UseShellExecute = true }); } catch { } };
-        PanelLauncher.RecordClicked += async (_, _) =>
-        {
-            if (_settings.ObsEnabled || _obs.IsConnected)
-            {
-                await TriggerObsFromTrayAsync();
-            }
-            else
-            {
-                try { Process.Start(new ProcessStartInfo("ms-screenclip:") { UseShellExecute = true }); } catch { }
-            }
-        };
+        PanelLauncher.ScreenshotClicked += async (_, _) => await CaptureScreenshotAsync();
+        PanelLauncher.SnipClicked += async (_, _) => await CaptureRegionSnipAsync();
+        PanelLauncher.RecordClicked += async (_, _) => await ToggleRecordActionAsync();
         PanelLauncher.CleanRamClicked += (_, _) => RunCleanRam();
 
         PanelDeck.ToggleClicked += (_, _) => ToggleDeck();
@@ -822,6 +813,7 @@ public partial class MainWindow : Window
         _audioMeter.Dispose();
         _deck.Dispose();
         _obs.Dispose();
+        _recorder.Dispose();
         _twitchChat.Dispose();
         _discord.Dispose();
         _media.Dispose();
@@ -1089,9 +1081,10 @@ public partial class MainWindow : Window
         double hudOp = Math.Clamp((u - 0.10) / 0.65, 0.0, 1.0) * Math.Clamp(1.0 - e / 0.35, 0.0, 1.0);
         HudView.Opacity = hudOp;
         HudView.Visibility = hudOp > 0.008 ? Visibility.Visible : Visibility.Hidden;
-        bool hudClickable = _isHudActive && _isHudNotification && hudOp > 0.35;
-        HudView.IsHitTestVisible = hudClickable;
-        HudNotifyView.IsHitTestVisible = hudClickable;
+        bool hudActiveHit = _isHudActive && hudOp > 0.35;
+        HudView.IsHitTestVisible = hudActiveHit;
+        HudNotifyView.IsHitTestVisible = hudActiveHit && _isHudNotification;
+        HudStandardView.IsHitTestVisible = hudActiveHit && !_isHudNotification;
         double hs = 0.94 + 0.06 * hudOp;
         HudViewScale.ScaleX = hs;
         HudViewScale.ScaleY = hs;
@@ -2534,6 +2527,10 @@ public partial class MainWindow : Window
                 {
                     await RefreshControlsAsync(showVolumeHudOnChange: true);
                 }
+                if (_activePanel == CardPanel.Launcher)
+                {
+                    PanelLauncher.UpdateRecordingState(_recorder.IsRecording || (_lastObsStatus?.IsRecording ?? false), _recorder.Elapsed, _loc);
+                }
                 if (_activePanel == CardPanel.Widgets)
                 {
                     _lastWeather = await _weather.GetWeatherAsync(_settings.WeatherLatitude, _settings.WeatherLongitude, _settings.WeatherFahrenheit);
@@ -2553,6 +2550,12 @@ public partial class MainWindow : Window
 
     private string BuildCompactIdleText(DateTime now, SystemMetricsSnapshot? snap)
     {
+        if (_recorder.IsRecording)
+        {
+            var e = _recorder.Elapsed;
+            return $"REC {(int)e.TotalMinutes:D2}:{e.Seconds:D2}";
+        }
+
         if (_focusRunning)
         {
             return FormatTimer(_focusRemainingSeconds);
@@ -2979,8 +2982,13 @@ public partial class MainWindow : Window
         _ = RefreshControlsAsync();
     }
 
-    private void CaptureScreenshot()
+    private async Task CaptureScreenshotAsync()
     {
+        if (_isExpanded)
+        {
+            SetExpanded(false);
+            await Task.Delay(210);
+        }
         var sb = GetCurrentScreenBounds();
         var bounds = new Rectangle(sb.Left, sb.Top, sb.Width, sb.Height);
         using var bmp = new Bitmap(bounds.Width, bounds.Height);
@@ -2997,6 +3005,116 @@ public partial class MainWindow : Window
             _shelf.AddPaths([path]);
             PanelShelf.Refresh(_shelf.Items, _loc);
             OpenPanel(CardPanel.Shelf);
+        }
+        else
+        {
+            ShowHud(HudKind.Notification, _loc.T("Screenshot"), Path.GetFileName(path));
+        }
+    }
+
+    private async Task CaptureRegionSnipAsync()
+    {
+        if (_isExpanded)
+        {
+            SetExpanded(false);
+            await Task.Delay(220);
+        }
+
+        var sb = GetCurrentScreenBounds();
+        var bounds = new Rectangle(sb.Left, sb.Top, sb.Width, sb.Height);
+        using var frozen = new Bitmap(bounds.Width, bounds.Height);
+        using (var g = Graphics.FromImage(frozen))
+        {
+            g.CopyFromScreen(bounds.Location, System.Drawing.Point.Empty, bounds.Size);
+        }
+
+        var overlay = new SnipOverlayWindow(
+            frozen,
+            bounds,
+            _loc.T("Drag to snip area  ·  Esc or Right-click to cancel"));
+
+        if (overlay.ShowDialog() == true && overlay.CapturedRegion is { } cropped && overlay.CapturedSource is { } imgSrc)
+        {
+            using (cropped)
+            {
+                try
+                {
+                    System.Windows.Clipboard.SetImage(imgSrc);
+                }
+                catch { }
+
+                var dir = Path.Combine(SettingsStore.AppDataDirectory, "captures");
+                Directory.CreateDirectory(dir);
+                var path = Path.Combine(dir, $"Snip_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+                cropped.Save(path, ImageFormat.Png);
+                if (_settings.CapturesToShelf)
+                {
+                    _shelf.AddPaths([path]);
+                    PanelShelf.Refresh(_shelf.Items, _loc);
+                }
+                ShowHud(HudKind.Copied, _loc.T("Snip"), _loc.T("Copied & saved"));
+            }
+        }
+    }
+
+    public async Task ToggleRecordActionAsync()
+    {
+        if (_recorder.IsRecording)
+        {
+            var (ok, filePath, duration) = await _recorder.StopRecordingAsync();
+            PanelLauncher.UpdateRecordingState(false, TimeSpan.Zero, _loc);
+            UpdateCompactVisualState();
+            if (ok && !string.IsNullOrWhiteSpace(filePath))
+            {
+                if (_settings.CapturesToShelf)
+                {
+                    _shelf.AddPaths([filePath]);
+                    PanelShelf.Refresh(_shelf.Items, _loc);
+                }
+                ShowHud(
+                    HudKind.Notification,
+                    _loc.T("Recording saved"),
+                    $"{(int)duration.TotalMinutes:D2}:{duration.Seconds:D2}");
+            }
+            else
+            {
+                ShowHud(HudKind.Notification, _loc.T("Record"), _recorder.LastError ?? _loc.T("Stopped"));
+            }
+            return;
+        }
+
+        if (_obs.IsConnected || (_settings.ObsEnabled && Process.GetProcessesByName("obs64").Length > 0))
+        {
+            await TriggerObsFromTrayAsync();
+            return;
+        }
+
+        var bounds = GetCurrentScreenBounds();
+        var rect = new Rectangle(bounds.Left, bounds.Top, bounds.Width, bounds.Height);
+        if (_recorder.StartRecording(rect))
+        {
+            PanelLauncher.UpdateRecordingState(true, TimeSpan.Zero, _loc);
+            if (_isExpanded) SetExpanded(false);
+            ShowHud(HudKind.Notification, _loc.T("Recording started"), "REC 00:00");
+            UpdateCompactVisualState();
+            return;
+        }
+
+        if (_settings.ObsEnabled)
+        {
+            await TriggerObsFromTrayAsync();
+            return;
+        }
+
+        ShowHud(HudKind.Notification, _loc.T("Record"), _recorder.LastError ?? _loc.T("Recorder unavailable"));
+    }
+
+    private void UpdateCompactVisualState()
+    {
+        if (!_isExpanded && !_isHudActive)
+        {
+            SetCompactCenterText(BuildCompactIdleText(DateTime.Now, _lastMetricsSnap), _recorder.IsRecording ? "rec" : $"idle:{_settings.IdleShows}");
+            UpdateCompactDesiredWidth();
         }
     }
 

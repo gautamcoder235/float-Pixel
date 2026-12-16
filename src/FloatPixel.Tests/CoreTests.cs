@@ -444,4 +444,13 @@ public class CoreTests
         byte[] warmerSettings = WindowsRadioControlHelper.BuildNightLightSettingsBytes(sampleSettings, 70)!;
         Assert.InRange(WindowsRadioControlHelper.ReadNightLightStrengthPercent(warmerSettings), 68, 72);
     }
+
+    [Fact]
+    public void ScreenRecorderService_BuildFfmpegArguments_EnforcesEvenDimensions()
+    {
+        string args = ScreenRecorderService.BuildFfmpegArguments(100, 50, 1921, 1081, 30, @"C:\Temp\clip.mp4");
+        Assert.Contains("-offset_x 100 -offset_y 50 -video_size 1920x1080", args);
+        Assert.Contains("-c:v libx264", args);
+        Assert.Contains("\"C:\\Temp\\clip.mp4\"", args);
+    }
 }

@@ -88,7 +88,8 @@
                 </Grid.RenderTransform>
 
                 <!-- Standard System HUD (Volume / Brightness / Copy / Device) -->
-                <Grid x:Name="HudStandardView" Height="26" Width="236" Margin="12,4" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Grid x:Name="HudStandardView" Height="26" Width="236" Margin="12,4" Background="Transparent" Cursor="Hand"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" MouseLeftButtonUp="CompactView_Click">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>

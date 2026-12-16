@@ -285,4 +285,22 @@ public partial class LauncherPanelView : UserControl
     private void SnipBtn_Click(object sender, RoutedEventArgs e) => SnipClicked?.Invoke(this, EventArgs.Empty);
     private void RecordBtn_Click(object sender, RoutedEventArgs e) => RecordClicked?.Invoke(this, EventArgs.Empty);
     private void CleanRamBtn_Click(object sender, RoutedEventArgs e) => CleanRamClicked?.Invoke(this, EventArgs.Empty);
+
+    public void UpdateRecordingState(bool isRecording, TimeSpan elapsed, LocalizationService loc)
+    {
+        if (isRecording)
+        {
+            RecordBtn.Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x36, 0xEF, 0x44, 0x44));
+            RecordBtn.BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x78, 0xEF, 0x44, 0x44));
+            RecordBtn.BorderThickness = new Thickness(1);
+            RecordText.Text = $"{loc.T("Stop")} {(int)elapsed.TotalMinutes:D2}:{elapsed.Seconds:D2}";
+        }
+        else
+        {
+            RecordBtn.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
+            RecordBtn.ClearValue(System.Windows.Controls.Control.BorderBrushProperty);
+            RecordBtn.ClearValue(System.Windows.Controls.Control.BorderThicknessProperty);
+            RecordText.Text = loc.T("Record");
+        }
+    }
 }

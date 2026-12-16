@@ -9,21 +9,21 @@
         </Grid.RowDefinitions>
 
         <UniformGrid Rows="1" Columns="4" Margin="4,4,4,18">
-            <Button Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="ScreenshotBtn_Click">
+            <Button x:Name="ScreenshotBtn" Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="ScreenshotBtn_Click">
                 <StackPanel Orientation="Horizontal">
                     <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Camera}"/>
                     <TextBlock x:Name="ScreenshotText" Text="Screenshot" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
-            <Button Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="SnipBtn_Click">
+            <Button x:Name="SnipBtn" Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="SnipBtn_Click">
                 <StackPanel Orientation="Horizontal">
                     <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Scissors}"/>
                     <TextBlock x:Name="SnipText" Text="Snip" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
-            <Button Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="RecordBtn_Click">
+            <Button x:Name="RecordBtn" Style="{StaticResource PillBtnStyle}" Padding="8,10" Margin="0,0,6,0" Click="RecordBtn_Click">
                 <StackPanel Orientation="Horizontal">
-                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource DangerDotBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Record}"/>
+                    <Path x:Name="RecordIcon" Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource DangerDotBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Record}"/>
                     <TextBlock x:Name="RecordText" Text="Record" VerticalAlignment="Center"/>
                 </StackPanel>
             </Button>
