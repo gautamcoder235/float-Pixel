@@ -1,0 +1,237 @@
+<Window x:Class="FloatPixel.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:panels="clr-namespace:FloatPixel.Views.Panels"
+        Title="Float Pixel"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        AllowDrop="True"
+        FontFamily="{DynamicResource ActiveUiFont}"
+        Width="592"
+        Height="336"
+        MouseEnter="Island_MouseEnter"
+        MouseLeave="Island_MouseLeave"
+        MouseWheel="Island_MouseWheel"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        DragEnter="Island_DragEnter"
+        Drop="Island_Drop">
+
+    <Border x:Name="IslandShell"
+            Background="{StaticResource IslandSurfaceBrush}"
+            BorderBrush="{StaticResource IslandBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="{StaticResource RadiusCompact}"
+            Padding="12,4"
+            Width="216"
+            Height="36"
+            ClipToBounds="True"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            SnapsToDevicePixels="True"
+            Effect="{StaticResource IslandDropShadow}">
+
+        <Border.LayoutTransform>
+            <ScaleTransform x:Name="IslandScaleTransform" ScaleX="1" ScaleY="1"/>
+        </Border.LayoutTransform>
+        <Grid>
+            <!-- SLIM STRIP WHEN COVERED (IslandMode.Slim) -->
+            <Border x:Name="SlimStripView"
+                    Visibility="Collapsed"
+                    Width="188" Height="10"
+                    Background="{StaticResource IslandSurfaceBrush}"
+                    CornerRadius="{StaticResource RadiusSlim}"
+                    Cursor="Hand"
+                    MouseLeftButtonUp="CompactView_Click"/>
+
+            <!-- TRANSIENT HUD PILL (IslandMode.Hud / HudKind) -->
+            <Grid x:Name="HudView" Visibility="Collapsed" Height="26" MinWidth="220">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <Path x:Name="HudIconPath" Width="14" Height="14" Stretch="Uniform" Stroke="{DynamicResource ActiveAccentBrush}" StrokeThickness="1.8"
+                      Margin="0,0,8,0" VerticalAlignment="Center" Data="{StaticResource Lucide_Bell}"/>
+                <TextBlock x:Name="HudLabelText" Grid.Column="1" Text="Float Pixel" Foreground="{StaticResource TextPrimaryBrush}"
+                           FontWeight="SemiBold" FontSize="{StaticResource FontSizeBase}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock x:Name="HudValueText" Grid.Column="2" Text="" Foreground="{StaticResource TextMutedBrush}"
+                           FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeSm}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- COMPACT PILL VIEW (IslandMode.Compact) -->
+            <Grid x:Name="CompactView" Height="26" MinWidth="192" MouseLeftButtonUp="CompactView_Click" Cursor="Hand">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Border CornerRadius="6" ClipToBounds="True" Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
+                    <Image x:Name="CompactArtImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill"/>
+                </Border>
+
+                <TextBlock x:Name="CompactCenterText"
+                           Grid.Column="1"
+                           Text="Float Pixel"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           FontFamily="{DynamicResource ActiveUiFont}"
+                           FontWeight="Medium"
+                           FontSize="{StaticResource FontSizeBase}"
+                           MaxWidth="190"
+                           Margin="0,0,10,0"
+                           TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center"/>
+
+                <!-- Live 5-bar Pixel Visualizer (active while music plays) -->
+                <StackPanel x:Name="CompactVisualizer" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" Height="14">
+                    <Border x:Name="VizBar0" Width="2.5" Height="5" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
+                    <Border x:Name="VizBar1" Width="2.5" Height="11" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
+                    <Border x:Name="VizBar2" Width="2.5" Height="8" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
+                    <Border x:Name="VizBar3" Width="2.5" Height="13" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
+                    <Border x:Name="VizBar4" Width="2.5" Height="6" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Live Privacy Sensor Dot (green camera / amber microphone) -->
+                <Ellipse x:Name="PrivacyDot"
+                         Grid.Column="3"
+                         Width="6"
+                         Height="6"
+                         Margin="0,0,6,0"
+                         VerticalAlignment="Center"
+                         Visibility="Collapsed"/>
+
+                <TextBlock x:Name="CompactRightText"
+                           Grid.Column="4"
+                           Text="00:00"
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontFamily="{DynamicResource ActiveMonoFont}"
+                           FontSize="{StaticResource FontSizeSm}"
+                           VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- EXPANDED CARD VIEW (IslandMode.Expanded — 544x278 matching original proportions) -->
+            <StackPanel x:Name="ExpandedView" Visibility="Collapsed" Width="516" Margin="4,4,4,8">
+                <!-- TOP ICON HEADER (11 CardPanel Tabs + Divider + Settings) -->
+                <Grid Height="32" Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <Ellipse x:Name="CollapseDotBtn" Width="10" Height="10" Fill="{StaticResource DangerDotBrush}" Cursor="Hand" Margin="2,0,16,4"
+                             VerticalAlignment="Center" MouseLeftButtonUp="CloseDrawer_Click"/>
+
+                    <StackPanel x:Name="TabBarPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnMedia" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Media">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Music}"/>
+                            </Button>
+                            <Border x:Name="DotMedia" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnWeb" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Web">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Globe}"/>
+                            </Button>
+                            <Border x:Name="DotWeb" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnNotifications" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Notifications">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Bell}"/>
+                            </Button>
+                            <Border x:Name="DotNotifications" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnAgents" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Agents">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_Terminal}"/>
+                            </Button>
+                            <Border x:Name="DotAgents" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnShelf" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Shelf">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Folder}"/>
+                            </Button>
+                            <Border x:Name="DotShelf" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnClipboard" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Clipboard">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Clipboard}"/>
+                            </Button>
+                            <Border x:Name="DotClipboard" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnWidgets" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Widgets">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_LayoutGrid}"/>
+                            </Button>
+                            <Border x:Name="DotWidgets" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnControls" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Controls">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Sliders}"/>
+                            </Button>
+                            <Border x:Name="DotControls" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnLauncher" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Launcher">
+                                <Path Width="14" Height="14" Stretch="Uniform" Fill="{StaticResource IconMutedBrush}" Data="{StaticResource Lucide_AppsGrid}"/>
+                            </Button>
+                            <Border x:Name="DotLauncher" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnDeck" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Deck">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Smartphone}"/>
+                            </Button>
+                            <Border x:Name="DotDeck" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnCall" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Call">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Headphones}"/>
+                            </Button>
+                            <Border x:Name="DotCall" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnChat" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Chat" Visibility="Collapsed">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Message}"/>
+                            </Button>
+                            <Border x:Name="DotChat" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+
+                        <Border Width="1" Height="14" Background="{StaticResource DividerBrush}" Margin="7,0,7,4" VerticalAlignment="Center"/>
+
+                        <StackPanel Margin="1,0">
+                            <Button x:Name="TabBtnSettings" Style="{StaticResource IconTabBtnStyle}" Click="OpenSettings_Click">
+                                <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Settings}"/>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+
+                <!-- MODULAR CARDPANEL HOST (each CardPanel rendered by a dedicated UserControl) -->
+                <Grid x:Name="PanelContainer" ClipToBounds="True">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="PanelSlideTransform" X="0"/>
+                    </Grid.RenderTransform>
+
+                    <panels:MediaPanelView x:Name="PanelMedia"/>
+                    <panels:WebPanelView x:Name="PanelWeb" Visibility="Collapsed"/>
+                    <panels:NotificationsPanelView x:Name="PanelNotifications" Visibility="Collapsed"/>
+                    <panels:AgentsPanelView x:Name="PanelAgents" Visibility="Collapsed"/>
+                    <panels:ShelfPanelView x:Name="PanelShelf" Visibility="Collapsed"/>
+                    <panels:ClipboardPanelView x:Name="PanelClipboard" Visibility="Collapsed"/>
+                    <panels:WidgetsPanelView x:Name="PanelWidgets" Visibility="Collapsed"/>
+                    <panels:ControlsPanelView x:Name="PanelControls" Visibility="Collapsed"/>
+                    <panels:LauncherPanelView x:Name="PanelLauncher" Visibility="Collapsed"/>
+                    <panels:DeckPanelView x:Name="PanelDeck" Visibility="Collapsed"/>
+                    <panels:CallPanelView x:Name="PanelCall" Visibility="Collapsed"/>
+                    <panels:ChatPanelView x:Name="PanelChat" Visibility="Collapsed"/>
+                </Grid>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

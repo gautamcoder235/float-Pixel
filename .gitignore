@@ -1,0 +1,9 @@
+Original app/
+backup_*/
+dist/
+**/bin/
+**/obj/
+.vs/
+*.user
+*.suo
+Thumbs.db

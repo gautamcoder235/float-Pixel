@@ -1,0 +1,108 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- Recovered Typography Families -->
+    <FontFamily x:Key="GeistFont">pack://application:,,,/Assets/Fonts/#Geist</FontFamily>
+    <FontFamily x:Key="GeistMonoFont">pack://application:,,,/Assets/Fonts/#Geist Mono</FontFamily>
+    <FontFamily x:Key="GeistPixelFont">pack://application:,,,/Assets/Fonts/#Geist Pixel Square</FontFamily>
+    <FontFamily x:Key="InterFont">pack://application:,,,/Assets/Fonts/#Inter</FontFamily>
+    <FontFamily x:Key="ManropeFont">pack://application:,,,/Assets/Fonts/#Manrope</FontFamily>
+    <FontFamily x:Key="NotoSansFont">pack://application:,,,/Assets/Fonts/#Noto Sans</FontFamily>
+    <FontFamily x:Key="NunitoFont">pack://application:,,,/Assets/Fonts/#Nunito</FontFamily>
+    <FontFamily x:Key="RobotoFont">pack://application:,,,/Assets/Fonts/#Roboto</FontFamily>
+    <FontFamily x:Key="QuicksandFont">pack://application:,,,/Assets/Fonts/#Quicksand</FontFamily>
+
+    <!-- Active User-Selected UI Font (mutated dynamically on font preference change) -->
+    <FontFamily x:Key="ActiveUiFont">pack://application:,,,/Assets/Fonts/#Geist</FontFamily>
+    <FontFamily x:Key="ActiveMonoFont">pack://application:,,,/Assets/Fonts/#Geist Mono</FontFamily>
+
+    <!-- Typography Scale Tokens -->
+    <sys:Double x:Key="FontSize2Xs">10.5</sys:Double>
+    <sys:Double x:Key="FontSizeXs">11</sys:Double>
+    <sys:Double x:Key="FontSizeSm">11.5</sys:Double>
+    <sys:Double x:Key="FontSizeBase">12</sys:Double>
+    <sys:Double x:Key="FontSizeMd">12.5</sys:Double>
+    <sys:Double x:Key="FontSizeLg">13.5</sys:Double>
+    <sys:Double x:Key="FontSizeSection">14</sys:Double>
+    <sys:Double x:Key="FontSizeTitle">15</sys:Double>
+    <sys:Double x:Key="FontSizeHero">17</sys:Double>
+    <sys:Double x:Key="FontSizeDisplay">22</sys:Double>
+    <sys:Double x:Key="FontSizeTemp">26</sys:Double>
+
+    <!-- Surface & Chrome Brushes -->
+    <SolidColorBrush x:Key="IslandSurfaceBrush" Color="#F50C0C0E"/>
+    <SolidColorBrush x:Key="IslandGlassBrush" Color="#D4121216"/>
+    <SolidColorBrush x:Key="IslandGraphiteBrush" Color="#F51C1C22"/>
+    <SolidColorBrush x:Key="IslandBorderBrush" Color="#26262C"/>
+    <SolidColorBrush x:Key="SettingsWindowBgBrush" Color="#0E0E11"/>
+    <SolidColorBrush x:Key="SettingsSidebarBgBrush" Color="#0B0B0D"/>
+    <SolidColorBrush x:Key="CardSurfaceBrush" Color="#16161A"/>
+    <SolidColorBrush x:Key="TileSurfaceBrush" Color="#17171B"/>
+    <SolidColorBrush x:Key="TileHoverBrush" Color="#202026"/>
+    <SolidColorBrush x:Key="TileActiveBlueBrush" Color="#15355E"/>
+    <SolidColorBrush x:Key="TileDangerBrush" Color="#7F1D1D"/>
+    <SolidColorBrush x:Key="SliderTrackBrush" Color="#141418"/>
+    <SolidColorBrush x:Key="PillBgBrush" Color="#1E1E24"/>
+    <SolidColorBrush x:Key="PillHoverBrush" Color="#2A2A32"/>
+    <SolidColorBrush x:Key="WhitePillBgBrush" Color="#F4F4F1"/>
+    <SolidColorBrush x:Key="WhitePillHoverBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="DividerBrush" Color="#2E2E36"/>
+    <SolidColorBrush x:Key="SurfaceSubtleBorderBrush" Color="#1E1E24"/>
+    <SolidColorBrush x:Key="TrackInactiveBrush" Color="#36363E"/>
+    <SolidColorBrush x:Key="AmbientDimOverlayBrush" Color="#990E0E12"/>
+    <SolidColorBrush x:Key="MediaArtPlaceholderBrush" Color="#1C1C22"/>
+    <SolidColorBrush x:Key="DropzoneBgBrush" Color="#111115"/>
+    <SolidColorBrush x:Key="DropzoneBorderBrush" Color="#2E2E36"/>
+    <SolidColorBrush x:Key="ClipboardHeaderTextBrush" Color="#1F1F26"/>
+    <SolidColorBrush x:Key="ClipboardHeaderImageBrush" Color="#123622"/>
+    <SolidColorBrush x:Key="MicCircleBgBrush" Color="#1D1D23"/>
+    <SolidColorBrush x:Key="ComboBgBrush" Color="#1B1B22"/>
+    <SolidColorBrush x:Key="ComboPopupBgBrush" Color="#18181D"/>
+
+    <!-- Typography Brushes -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#E4E4E7"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#A1A1AA"/>
+    <SolidColorBrush x:Key="TextSubtleBrush" Color="#71717A"/>
+    <SolidColorBrush x:Key="TextSubtitleBrush" Color="#8E8E98"/>
+    <SolidColorBrush x:Key="TextInverseBrush" Color="#111113"/>
+    <SolidColorBrush x:Key="IconMutedBrush" Color="#71717A"/>
+
+    <!-- Accent & Telemetry Brushes -->
+    <SolidColorBrush x:Key="AccentGreenBrush" Color="#22C55E"/>
+    <SolidColorBrush x:Key="AccentBlueBrush" Color="#38BDF8"/>
+    <SolidColorBrush x:Key="AccentWhiteBrush" Color="#F4F4F1"/>
+    <SolidColorBrush x:Key="AccentPurpleBrush" Color="#A855F7"/>
+    <SolidColorBrush x:Key="AccentPinkBrush" Color="#EC4899"/>
+    <SolidColorBrush x:Key="AccentOrangeBrush" Color="#F97316"/>
+    <SolidColorBrush x:Key="AccentTealBrush" Color="#14B8A6"/>
+    <SolidColorBrush x:Key="ActiveAccentBrush" Color="#22C55E"/>
+    <SolidColorBrush x:Key="DangerDotBrush" Color="#EF4444"/>
+    <SolidColorBrush x:Key="AgentBadgeBgBrush" Color="#122B39"/>
+    <SolidColorBrush x:Key="AgentBadgeFgBrush" Color="#7DD3FC"/>
+    <SolidColorBrush x:Key="AgentCardBgBrush" Color="#15171E"/>
+    <SolidColorBrush x:Key="AgentCardBorderBrush" Color="#252B3B"/>
+    <SolidColorBrush x:Key="AgentStatusBlueBrush" Color="#60A5FA"/>
+    <SolidColorBrush x:Key="WifiSubtitleBlueBrush" Color="#93C5FD"/>
+    <SolidColorBrush x:Key="GpuLineBrush" Color="#A855F7"/>
+    <SolidColorBrush x:Key="RamLineBrush" Color="#F59E0B"/>
+    <SolidColorBrush x:Key="MediaDefaultBadgeBrush" Color="#D9A86C"/>
+    <SolidColorBrush x:Key="ClipboardImageAccentBrush" Color="#4ADE80"/>
+    <SolidColorBrush x:Key="FreeBadgeBgBrush" Color="#11261A"/>
+    <SolidColorBrush x:Key="FreeBadgeBorderBrush" Color="#1F4E35"/>
+    <SolidColorBrush x:Key="FreeBadgeTextBrush" Color="#A7F3D0"/>
+
+    <!-- Corner Radius Tokens -->
+    <CornerRadius x:Key="RadiusSlim">5</CornerRadius>
+    <CornerRadius x:Key="RadiusTab">8</CornerRadius>
+    <CornerRadius x:Key="RadiusTile">14</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">16</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">16</CornerRadius>
+    <CornerRadius x:Key="RadiusCompact">18</CornerRadius>
+    <CornerRadius x:Key="RadiusExpanded">24</CornerRadius>
+
+    <!-- Island Shell Elevation -->
+    <DropShadowEffect x:Key="IslandDropShadow" Color="Black" BlurRadius="24" ShadowDepth="4" Opacity="0.7"/>
+
+</ResourceDictionary>

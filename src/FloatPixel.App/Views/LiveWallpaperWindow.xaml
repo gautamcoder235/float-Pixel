@@ -1,0 +1,37 @@
+<Window x:Class="FloatPixel.Views.LiveWallpaperWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Float Pixel Live Wallpaper"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        AllowsTransparency="False"
+        Background="{DynamicResource SettingsWindowBgBrush}"
+        IsHitTestVisible="False"
+        Focusable="False">
+
+    <Grid Background="{DynamicResource SettingsWindowBgBrush}">
+        <!-- Video Wallpaper Host -->
+        <MediaElement x:Name="WallpaperMedia"
+                      LoadedBehavior="Manual"
+                      UnloadedBehavior="Stop"
+                      Stretch="UniformToFill"
+                      ScrubbingEnabled="False"
+                      Visibility="Collapsed"
+                      MediaEnded="WallpaperMedia_MediaEnded"
+                      MediaFailed="WallpaperMedia_MediaFailed"/>
+
+        <!-- Static Image Fallback / Still Wallpaper Host -->
+        <Image x:Name="WallpaperImage"
+               Stretch="UniformToFill"
+               RenderOptions.BitmapScalingMode="HighQuality"
+               Visibility="Collapsed"/>
+
+        <!-- Configurable Dim Overlay -->
+        <Border x:Name="DimOverlay"
+                Background="{DynamicResource SettingsWindowBgBrush}"
+                Opacity="0"
+                IsHitTestVisible="False"/>
+    </Grid>
+</Window>

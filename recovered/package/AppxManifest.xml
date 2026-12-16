@@ -1,0 +1,79 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10" xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3" xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5" xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2" xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities" xmlns:uap11="http://schemas.microsoft.com/appx/manifest/uap/windows10/11" IgnorableNamespaces="uap uap3 uap5 uap11 desktop2 rescap" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest">
+  <!-- Identity Name and Publisher are placeholders for local builds. Partner Center
+       assigns the real values when the Store listing is reserved; pack-msix.ps1
+       rewrites them from its parameters. -->
+  <Identity Name="KOREINDUSTRIES.NotchPixel" Publisher="CN=188B0999-CD83-4750-9BC2-D7BDE437B5CB" Version="0.5.141.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>NotchPixel</DisplayName>
+    <PublisherDisplayName>KORE INDUSTRIES</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.22621.0" />
+  </Dependencies>
+  <!-- The languages the app itself speaks (src/NotchPixel.App/Localization/strings): the Store
+       lists them on the product page and asks for a listing in each. en-us first: the default. -->
+  <Resources>
+    <Resource Language="en-us" />
+    <Resource Language="ar" />
+    <Resource Language="cs" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="fr" />
+    <Resource Language="hi" />
+    <Resource Language="id" />
+    <Resource Language="it" />
+    <Resource Language="ja" />
+    <Resource Language="ko" />
+    <Resource Language="nl" />
+    <Resource Language="pl" />
+    <Resource Language="pt-br" />
+    <Resource Language="ru" />
+    <Resource Language="th" />
+    <Resource Language="tr" />
+    <Resource Language="uk" />
+    <Resource Language="vi" />
+    <Resource Language="zh-hans" />
+    <Resource Language="zh-hant" />
+  </Resources>
+  <Applications>
+    <Application Id="NotchPixel" Executable="NotchPixel.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="NotchPixel" Description="A notch for Windows: music, files, clipboard, notifications and a game strip at the top of your screen." BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap5:Extension Category="windows.startupTask" Executable="NotchPixel.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="NotchPixelStartup" Enabled="false" DisplayName="NotchPixel" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+  <Extensions>
+    <!-- Send to phone: the phone connects in to a port the app opens while the code shows.
+         A packaged app gets no "Allow access" prompt from the firewall, so without this rule
+         every phone was turned away. Home and work networks only, never Public ones.
+         It belongs here on the package: makeappx refuses it under the Application.
+         The rule covers any port this exe listens on, so every other listener must bind
+         to 127.0.0.1 (the notification server does) unless it is meant for the LAN too. -->
+    <desktop2:Extension Category="windows.firewallRules">
+      <desktop2:FirewallRules Executable="NotchPixel.exe">
+        <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="domainAndPrivate" />
+      </desktop2:FirewallRules>
+    </desktop2:Extension>
+  </Extensions>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+    <!-- Notification mirroring: without it the app may not even ask for access. -->
+    <uap3:Capability Name="userNotificationListener" />
+    <!-- Glass in screenshots and recordings (Windows 11): window capture without the yellow border; Windows asks once, only when the person turns it on. -->
+    <uap11:Capability Name="graphicsCaptureWithoutBorder" />
+    <!-- Weather: "Use my location" asks Windows where the PC is, only when pressed. -->
+    <DeviceCapability Name="location" />
+    <!-- Screen recordings carry the microphone; Windows asks the first time one starts. -->
+    <DeviceCapability Name="microphone" />
+    <!-- The camera mirror on the Call tab; Windows asks the first time it is turned on. -->
+    <DeviceCapability Name="webcam" />
+  </Capabilities>
+  <mp:PhoneIdentity PhoneProductId="24a4f8e3-8e08-46a1-8735-e33dc971c6ac" PhonePublisherId="a932bb1d-b6c2-42b8-9f4f-e2ee4a774209" />
+</Package>

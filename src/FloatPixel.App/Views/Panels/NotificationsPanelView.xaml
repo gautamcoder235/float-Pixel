@@ -1,0 +1,26 @@
+<UserControl x:Class="FloatPixel.Views.Panels.NotificationsPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Height="218">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="HeaderRow" Visibility="Collapsed" Margin="2,0,2,8">
+            <TextBlock x:Name="HeaderTitle" Text="Notifications" Foreground="{StaticResource TextSecondaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSection}" VerticalAlignment="Center"/>
+            <Button x:Name="ClearAllBtn" Content="Clear all" Style="{StaticResource PillBtnStyle}" Padding="10,4" HorizontalAlignment="Right" Click="ClearAllBtn_Click"/>
+        </Grid>
+
+        <StackPanel x:Name="EmptyState" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <Path Width="24" Height="24" Stretch="Uniform" Stroke="{StaticResource TextSubtleBrush}" StrokeThickness="1.7" HorizontalAlignment="Center" Margin="0,0,0,10" Data="{StaticResource Lucide_Bell}"/>
+            <TextBlock x:Name="EmptyTitleText" Text="Nothing yet" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeTitle}" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="EmptySubText" Text="What the island says lands here. Click one to open it." Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeBase}" Margin="0,4,0,0" HorizontalAlignment="Center"/>
+        </StackPanel>
+
+        <ScrollViewer x:Name="NotificationsScroll" Grid.Row="1" Visibility="Collapsed" Style="{StaticResource HiddenScrollViewer}">
+            <StackPanel x:Name="NotificationsListPanel"/>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>FloatPixel</AssemblyName>
+    <RootNamespace>FloatPixel</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>Float Pixel</Product>
+    <ApplicationIcon>Assets\FloatPixel.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FloatPixel.Core\FloatPixel.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\recovered\embedded\Assets\NotchPixel.Assets.logo-128.png">
+      <Link>Assets\logo-128.png</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\Geist-*.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\GeistMono-*.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\GeistPixel-Square.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\Inter-*.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\Manrope-*.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\NotoSans-*.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\Nunito-*.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\Quicksand-Bold.otf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <Resource Include="..\..\recovered\package\Assets\Fonts\Roboto-*.ttf">
+      <Link>Assets\Fonts\%(Filename)%(Extension)</Link>
+    </Resource>
+    <EmbeddedResource Include="..\..\recovered\embedded\Localization\NotchPixel.Localization.strings.*.json">
+      <LogicalName>%(Filename)%(Extension)</LogicalName>
+      <WithCulture>false</WithCulture>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

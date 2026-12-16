@@ -1,0 +1,41 @@
+<UserControl x:Class="FloatPixel.Views.Panels.ClipboardPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Height="218">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Grid Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ClipFilterAll" Content="All" Style="{StaticResource WhitePillBtnStyle}" Padding="9,4" FontSize="{StaticResource FontSizeSm}" Click="ClipFilter_Click" Tag="All" Margin="0,0,5,0"/>
+                    <Button x:Name="ClipFilterText" Content="Text" Style="{StaticResource PillBtnStyle}" Padding="9,4" FontSize="{StaticResource FontSizeSm}" Click="ClipFilter_Click" Tag="Text" Margin="0,0,5,0"/>
+                    <Button x:Name="ClipFilterImages" Content="Images" Style="{StaticResource PillBtnStyle}" Padding="9,4" FontSize="{StaticResource FontSizeSm}" Click="ClipFilter_Click" Tag="Images" Margin="0,0,5,0"/>
+                    <Button x:Name="ClipFilterLinks" Content="Links" Style="{StaticResource PillBtnStyle}" Padding="9,4" FontSize="{StaticResource FontSizeSm}" Click="ClipFilter_Click" Tag="Links" Margin="0,0,5,0"/>
+                    <Button x:Name="ClipFilterFiles" Content="Files" Style="{StaticResource PillBtnStyle}" Padding="9,4" FontSize="{StaticResource FontSizeSm}" Click="ClipFilter_Click" Tag="Files" Margin="0,0,5,0"/>
+                    <Button x:Name="ClipFilterPinned" Content="Pinned" Style="{StaticResource PillBtnStyle}" Padding="9,4" FontSize="{StaticResource FontSizeSm}" Click="ClipFilter_Click" Tag="Pinned" Margin="0,0,5,0"/>
+                    <Button x:Name="ClipFilterSnippets" Content="Snippets" Style="{StaticResource PillBtnStyle}" Padding="9,4" FontSize="{StaticResource FontSizeSm}" Click="ClipFilter_Click" Tag="Snippets"/>
+                </StackPanel>
+            </ScrollViewer>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="ClearBtn" Content="Clear" Style="{StaticResource PillBtnStyle}" Padding="10,4" FontSize="{StaticResource FontSizeSm}" Click="ClearBtn_Click" Margin="0,0,6,0"/>
+                <Button x:Name="LayoutToggleBtn" Style="{StaticResource IconTabBtnStyle}" Width="28" Height="26" Click="LayoutToggleBtn_Click">
+                    <Path x:Name="LayoutToggleIcon" Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_LayoutGrid}"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Grid.Row="1" Style="{StaticResource HiddenScrollViewer}">
+            <WrapPanel x:Name="ClipboardCardsPanel"/>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

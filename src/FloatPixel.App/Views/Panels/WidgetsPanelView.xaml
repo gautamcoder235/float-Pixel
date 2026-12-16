@@ -1,0 +1,154 @@
+<UserControl x:Class="FloatPixel.Views.Panels.WidgetsPanelView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Height="218">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="8"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="8"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Top-Left: Calendar (WidgetTileKind.Date) -->
+        <Border Style="{StaticResource PanelCardBorderStyle}" Padding="12,10">
+            <StackPanel>
+                <Grid>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="CalDayNum" Text="15" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="Bold" FontSize="{StaticResource FontSizeDisplay}" VerticalAlignment="Center"/>
+                        <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock x:Name="CalDayName" Text="TUE" Foreground="{DynamicResource ActiveAccentBrush}" FontWeight="Bold" FontSize="{StaticResource FontSize2Xs}"/>
+                            <TextBlock x:Name="CalMonthName" Text="DEC" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSize2Xs}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="CalWeekLabel" Text="Week 51" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeXs}" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                </Grid>
+                <UniformGrid x:Name="CalWeekStrip" Rows="1" Columns="7" Margin="0,8,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Top-Right: Focus Timer (WidgetTileKind.Timer) -->
+        <Border Grid.Column="2" Style="{StaticResource PanelCardBorderStyle}" Padding="12,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid Width="64" Height="64" VerticalAlignment="Center">
+                    <Ellipse Stroke="{StaticResource TrackInactiveBrush}" StrokeThickness="4"/>
+                    <TextBlock x:Name="TimerText" Text="25:00" Foreground="{StaticResource TextPrimaryBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeMd}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Grid>
+                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock x:Name="FocusTitleText" Text="Focus timer" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="13"/>
+                    <TextBlock x:Name="TimerSubText" Text="25 + 5 min" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeXs}" Margin="0,1,0,8"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="TimerToggleBtn" Width="28" Height="28" Style="{StaticResource CircleActionBtnStyle}" Click="TimerToggleBtn_Click">
+                            <Path x:Name="TimerToggleIcon" Width="10" Height="10" Stretch="Uniform" Fill="{StaticResource TextInverseBrush}" Data="{StaticResource Lucide_Play}"/>
+                        </Button>
+                        <Button Style="{StaticResource PillBtnStyle}" Padding="9,6" Margin="6,0,4,0" Click="TimerMinusBtn_Click">
+                            <Path Width="10" Height="10" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="2" Data="{StaticResource Lucide_Minus}"/>
+                        </Button>
+                        <Button Style="{StaticResource PillBtnStyle}" Padding="9,6" Click="TimerPlusBtn_Click">
+                            <Path Width="10" Height="10" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="2" Data="{StaticResource Lucide_Plus}"/>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Bottom-Left: Weather + Clock/Countdown & Quick Note Toggle (WidgetTileKind.Weather / Clock / Countdown / Note) -->
+        <Grid Grid.Row="2">
+            <Border Style="{StaticResource PanelCardBorderStyle}" Padding="14,8">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="WidgetClockText" Visibility="Collapsed" Foreground="{StaticResource TextSubtleBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeXs}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock x:Name="WidgetCountdownText" Visibility="Collapsed" Foreground="{DynamicResource ActiveAccentBrush}" FontSize="{StaticResource FontSize2Xs}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="110"/>
+                        </StackPanel>
+                        <Button x:Name="NoteToggleBtn" Style="{StaticResource IconTabBtnStyle}" Width="22" Height="20" HorizontalAlignment="Right" Margin="0,0,18,0" Click="NoteToggleBtn_Click" ToolTip="Note">
+                            <Path x:Name="NoteToggleIcon" Width="11" Height="11" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.8" Data="M12,20 H21 M16.5,3.5 A2.12,2.12 0 0,1 19.5,6.5 L7,19 L3,20 L4,16 Z"/>
+                        </Button>
+                    </Grid>
+
+                    <TextBlock x:Name="WeatherTempText" Grid.Row="1" Text="20°" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeTemp}" VerticalAlignment="Center"/>
+                    <Path Grid.Row="1" Width="22" Height="22" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.7" HorizontalAlignment="Right" VerticalAlignment="Center" Data="{StaticResource Lucide_CloudMoon}"/>
+                    <TextBlock x:Name="WeatherCondText" Grid.Row="2" Text="Clear" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeBase}"/>
+                    <TextBlock x:Name="WeatherHiLoText" Grid.Row="2" Text="H 24°  L 15°" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeSm}" HorizontalAlignment="Right"/>
+                </Grid>
+            </Border>
+
+            <!-- Inline Quick Note Editor (occupies bottom-left cell cleanly without changing Bento proportions) -->
+            <Border x:Name="QuickNoteOverlay" Visibility="Collapsed" Style="{StaticResource PanelCardBorderStyle}"
+                    BorderBrush="{StaticResource DividerBrush}" BorderThickness="1" Padding="10,7,20,7">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock x:Name="QuickNoteTitleText" Text="Note" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeXs}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Button x:Name="QuickNoteSaveBtn" Style="{StaticResource WhitePillBtnStyle}" Content="Done" Padding="8,2" FontSize="{StaticResource FontSize2Xs}" Click="QuickNoteSaveBtn_Click" Margin="0,0,4,0"/>
+                            <Button x:Name="QuickNoteCloseBtn" Style="{StaticResource IconTabBtnStyle}" Width="20" Height="20" Click="QuickNoteCloseBtn_Click">
+                                <Path Width="10" Height="10" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_X}"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                    <TextBox x:Name="QuickNoteBox" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                             Foreground="{StaticResource TextPrimaryBrush}" CaretBrush="{StaticResource TextPrimaryBrush}"
+                             FontFamily="{DynamicResource ActiveUiFont}" FontSize="{StaticResource FontSizeSm}"
+                             AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             KeyDown="QuickNoteBox_KeyDown"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Bottom-Right: Live CPU / GPU / RAM Sparklines (WidgetTileKind.Stats) -->
+        <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource PanelCardBorderStyle}" Padding="12,8">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="34"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="42"/>
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="CPU" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeXs}" VerticalAlignment="Center"/>
+                <Polyline x:Name="CpuSparkline" Grid.Column="1" Stroke="{DynamicResource ActiveAccentBrush}" StrokeThickness="1.6" VerticalAlignment="Center" Height="16"/>
+                <TextBlock x:Name="WidgetCpuText" Grid.Column="2" Text="0%" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeXs}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+
+                <TextBlock Grid.Row="1" Text="GPU" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeXs}" VerticalAlignment="Center"/>
+                <Polyline x:Name="GpuSparkline" Grid.Row="1" Grid.Column="1" Stroke="{StaticResource GpuLineBrush}" StrokeThickness="1.6" VerticalAlignment="Center" Height="16"/>
+                <TextBlock x:Name="WidgetGpuText" Grid.Row="1" Grid.Column="2" Text="0%" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeXs}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+
+                <TextBlock Grid.Row="2" Text="RAM" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeXs}" VerticalAlignment="Center"/>
+                <Polyline x:Name="RamSparkline" Grid.Row="2" Grid.Column="1" Stroke="{StaticResource RamLineBrush}" StrokeThickness="1.6" VerticalAlignment="Center" Height="16"/>
+                <TextBlock x:Name="WidgetRamText" Grid.Row="2" Grid.Column="2" Text="0%" Foreground="{StaticResource TextSecondaryBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSizeXs}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+
+                <TextBlock x:Name="WidgetNetText" Grid.Row="3" Grid.ColumnSpan="3" Text="0 B/s" Foreground="{StaticResource TextSubtleBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontSize="{StaticResource FontSize2Xs}" Margin="0,2,0,0"/>
+            </Grid>
+        </Border>
+
+        <!-- Floating Center Notifications Bell -->
+        <Button x:Name="CenterBellBtn" Grid.RowSpan="3" Grid.ColumnSpan="3" Width="40" Height="40" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Style="{StaticResource CircleActionBtnStyle}" Background="{StaticResource TileHoverBrush}" BorderBrush="{StaticResource DividerBrush}" BorderThickness="1"
+                Click="CenterBellBtn_Click" ToolTip="Notifications">
+            <Path Width="16" Height="16" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Bell}"/>
+        </Button>
+    </Grid>
+</UserControl>

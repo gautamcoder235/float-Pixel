@@ -1,0 +1,1710 @@
+{
+  "package": {
+    "xml_raw_sha256": "3e90ed55afb2bbdaea2f2cbd4625eddbf4304a5b0e6bbb0c506011af74861503",
+    "identity": {
+      "Name": "KOREINDUSTRIES.NotchPixel",
+      "Publisher": "CN=188B0999-CD83-4750-9BC2-D7BDE437B5CB",
+      "Version": "0.5.141.0",
+      "ProcessorArchitecture": "x64"
+    },
+    "target_device_family": {
+      "Name": "Windows.Desktop",
+      "MinVersion": "10.0.19041.0",
+      "MaxVersionTested": "10.0.22621.0"
+    },
+    "languages": [
+      "en-us",
+      "ar",
+      "cs",
+      "de",
+      "es",
+      "fr",
+      "hi",
+      "id",
+      "it",
+      "ja",
+      "ko",
+      "nl",
+      "pl",
+      "pt-br",
+      "ru",
+      "th",
+      "tr",
+      "uk",
+      "vi",
+      "zh-hans",
+      "zh-hant"
+    ],
+    "startup_task": {
+      "TaskId": "NotchPixelStartup",
+      "Enabled": "false",
+      "DisplayName": "NotchPixel"
+    },
+    "firewall_rules": [
+      {
+        "Direction": "in",
+        "IPProtocol": "TCP",
+        "Profile": "domainAndPrivate"
+      }
+    ],
+    "capabilities": [
+      "Capability:runFullTrust",
+      "Capability:userNotificationListener",
+      "Capability:graphicsCaptureWithoutBorder",
+      "DeviceCapability:location",
+      "DeviceCapability:microphone",
+      "DeviceCapability:webcam"
+    ]
+  },
+  "ghidra_project": {
+    "project_file": "E:\\Codes\\Notch pixel\\Original app\\Notch Pixel.gpr",
+    "lock_file_present": true,
+    "loaded_programs_in_gpr": [
+      "NotchPixel.exe (FILE_ID=1a7875ed91710714823863000)"
+    ],
+    "unimported_due_to_active_gui_lock_and_clr": [
+      "NotchPixel.dll",
+      "NotchPixel.Core.dll",
+      "NotchPixel.Guard.dll"
+    ],
+    "not_found_artifacts": {
+      "source_files": 0,
+      "pdbs": 0,
+      "signing_keys": 0
+    }
+  },
+  "runtime_config": {
+    "runtimeOptions": {
+      "tfm": "net10.0",
+      "includedFrameworks": [
+        {
+          "name": "Microsoft.NETCore.App",
+          "version": "10.0.14"
+        },
+        {
+          "name": "Microsoft.WindowsDesktop.App",
+          "version": "10.0.14"
+        }
+      ],
+      "configProperties": {
+        "System.GC.ConserveMemory": 5,
+        "System.GC.RetainVM": false,
+        "System.GC.Gen0MaxBudget": 4194304,
+        "System.GC.Concurrent": true,
+        "System.GC.Server": false,
+        "System.Globalization.Invariant": false,
+        "System.Reflection.Metadata.MetadataUpdater.IsSupported": false,
+        "System.Resources.UseSystemResourceKeys": true,
+        "System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization": false,
+        "System.Runtime.TieredPGO": false,
+        "CSWINRT_USE_WINDOWS_UI_XAML_PROJECTIONS": false
+      }
+    }
+  },
+  "deps_libraries": [
+    {
+      "id": "NotchPixel/0.5.141",
+      "type": "project",
+      "serviceable": false,
+      "sha512_prefix": ""
+    },
+    {
+      "id": "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10.0.14",
+      "type": "runtimepack",
+      "serviceable": false,
+      "sha512_prefix": ""
+    },
+    {
+      "id": "runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64/10.0.14",
+      "type": "runtimepack",
+      "serviceable": false,
+      "sha512_prefix": ""
+    },
+    {
+      "id": "runtimepack.Microsoft.Windows.SDK.NET.Ref/10.0.19041.57",
+      "type": "runtimepack",
+      "serviceable": false,
+      "sha512_prefix": ""
+    },
+    {
+      "id": "HarfBuzzSharp/14.2.1.201",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-mWe1Y15EUI2lwQTaD"
+    },
+    {
+      "id": "HarfBuzzSharp.NativeAssets.Win32/14.2.1.201",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-KopN0RqiEOJgBTDYn"
+    },
+    {
+      "id": "ManagedShell/0.0.374",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-hsvU/JkLBzFpxR14e"
+    },
+    {
+      "id": "Microsoft.Web.WebView2/1.0.4191.47",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-Snb6mlTpuz6ZFjWMw"
+    },
+    {
+      "id": "NAudio.Core/2.2.0",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-6jOWa+ZB04ByuWSSQ"
+    },
+    {
+      "id": "NAudio.Wasapi/22.0.0",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-wDPj5OVl54TGnRbdP"
+    },
+    {
+      "id": "QRCoder/1.8.0",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-RuvX3PEXU6pbY/I5I"
+    },
+    {
+      "id": "SharpGen.Runtime/2.4.2-beta",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-niTtWAUov1F7wZGAl"
+    },
+    {
+      "id": "SharpGen.Runtime.COM/2.4.2-beta",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-9lxDFMiepqo3lJQzM"
+    },
+    {
+      "id": "SkiaSharp/4.152.1",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-p3rj8SVoa+2Tmx1EI"
+    },
+    {
+      "id": "SkiaSharp.Direct3D.Vortice/4.152.1",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-jBD7J1UVW5wIf+C8R"
+    },
+    {
+      "id": "SkiaSharp.HarfBuzz/4.152.1",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-CvGhH71ld8kYI6bZj"
+    },
+    {
+      "id": "SkiaSharp.NativeAssets.Win32/4.152.1",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-MLDP6XT8CHLHF6gZl"
+    },
+    {
+      "id": "System.Data.OleDb/8.0.1",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-RO+/y2ggU5956uQDR"
+    },
+    {
+      "id": "System.Management/10.0.12",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-ApUsYmsNG8aPiMxsO"
+    },
+    {
+      "id": "System.ServiceProcess.ServiceController/8.0.1",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-02I0BXo1kmMBgw03E"
+    },
+    {
+      "id": "Velopack/1.2.0",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-Rz67gJL619fSBS6om"
+    },
+    {
+      "id": "Vortice.Direct2D1/3.8.3",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-SDHEmNUT3A4P8yj+g"
+    },
+    {
+      "id": "Vortice.Direct3D11/3.8.3",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-JgFUswu2mgrSwcd0K"
+    },
+    {
+      "id": "Vortice.Direct3D12/3.8.3",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-y3CCGGjIO26jNwNe+"
+    },
+    {
+      "id": "Vortice.DirectComposition/3.8.3",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-2/QD9K9UC7z/2FgK8"
+    },
+    {
+      "id": "Vortice.DirectX/3.8.3",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-nKwSavv0w5rDF7prS"
+    },
+    {
+      "id": "Vortice.DXGI/3.8.3",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-MbAUnTeQ6WD99ctAd"
+    },
+    {
+      "id": "Vortice.Mathematics/2.1.0",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-KK+SjNSuKdP+zbave"
+    },
+    {
+      "id": "Vortice.MediaFoundation/3.8.3",
+      "type": "package",
+      "serviceable": true,
+      "sha512_prefix": "sha512-TeAN7tKrf1XfUxXe1"
+    },
+    {
+      "id": "NotchPixel.Core/0.5.141",
+      "type": "project",
+      "serviceable": false,
+      "sha512_prefix": ""
+    },
+    {
+      "id": "Microsoft.Web.WebView2.Core/1.0.4191.47",
+      "type": "reference",
+      "serviceable": false,
+      "sha512_prefix": ""
+    },
+    {
+      "id": "Microsoft.Web.WebView2.WinForms/1.0.4191.47",
+      "type": "reference",
+      "serviceable": false,
+      "sha512_prefix": ""
+    },
+    {
+      "id": "Microsoft.Web.WebView2.Wpf/1.0.4191.47",
+      "type": "reference",
+      "serviceable": false,
+      "sha512_prefix": ""
+    }
+  ],
+  "primary_artifacts": {
+    "NotchPixel.exe": {
+      "name": "NotchPixel.exe",
+      "path": "E:\\Codes\\Notch pixel\\Original app\\NotchPixel.exe",
+      "byte_length": 306688,
+      "sha256": "86c0a2cca450c4320d9b218d95ea1594f6556bab2f0c7a0316b691a2590d0cbc",
+      "format": "pe32-plus",
+      "machine": "0x8664",
+      "timestamp": "0x6ada0000",
+      "characteristics": "0x22",
+      "dll_characteristics": "0xc160",
+      "subsystem": 2,
+      "image_base": "0x140000000",
+      "entry_point_rva": "0x13ba0",
+      "sections": [
+        {
+          "name": ".text",
+          "virtual_address": 4096,
+          "virtual_address_hex": "0x1000",
+          "virtual_size": 99260,
+          "raw_ptr": 1024,
+          "raw_ptr_hex": "0x400",
+          "raw_size": 99328,
+          "characteristics": "0x60000020"
+        },
+        {
+          "name": ".rdata",
+          "virtual_address": 106496,
+          "virtual_address_hex": "0x1a000",
+          "virtual_size": 50686,
+          "raw_ptr": 100352,
+          "raw_ptr_hex": "0x18800",
+          "raw_size": 50688,
+          "characteristics": "0x40000040"
+        },
+        {
+          "name": ".data",
+          "virtual_address": 159744,
+          "virtual_address_hex": "0x27000",
+          "virtual_size": 6720,
+          "raw_ptr": 151040,
+          "raw_ptr_hex": "0x24e00",
+          "raw_size": 3072,
+          "characteristics": "0xc0000040"
+        },
+        {
+          "name": ".pdata",
+          "virtual_address": 167936,
+          "virtual_address_hex": "0x29000",
+          "virtual_size": 5316,
+          "raw_ptr": 154112,
+          "raw_ptr_hex": "0x25a00",
+          "raw_size": 5632,
+          "characteristics": "0x40000040"
+        },
+        {
+          "name": ".reloc",
+          "virtual_address": 176128,
+          "virtual_address_hex": "0x2b000",
+          "virtual_size": 828,
+          "raw_ptr": 159744,
+          "raw_ptr_hex": "0x27000",
+          "raw_size": 1024,
+          "characteristics": "0x42000040"
+        },
+        {
+          "name": ".rsrc",
+          "virtual_address": 180224,
+          "virtual_address_hex": "0x2c000",
+          "virtual_size": 145736,
+          "raw_ptr": 160768,
+          "raw_ptr_hex": "0x27400",
+          "raw_size": 145920,
+          "characteristics": "0x40000040"
+        }
+      ],
+      "data_directories": {
+        "IMPORT": {
+          "rva": "0x256ac",
+          "size": 260
+        },
+        "RESOURCE": {
+          "rva": "0x2c000",
+          "size": 145736
+        },
+        "EXCEPTION": {
+          "rva": "0x29000",
+          "size": 5316
+        },
+        "BASERELOC": {
+          "rva": "0x2b000",
+          "size": 828
+        },
+        "DEBUG": {
+          "rva": "0x21f80",
+          "size": 112
+        },
+        "TLS": {
+          "rva": "0x22180",
+          "size": 40
+        },
+        "LOAD_CONFIG": {
+          "rva": "0x21e40",
+          "size": 320
+        },
+        "IAT": {
+          "rva": "0x1a000",
+          "size": 1096
+        }
+      },
+      "exports": [],
+      "imports": {
+        "SHELL32.dll": [
+          "ShellExecuteW"
+        ],
+        "ADVAPI32.dll": [
+          "RegCloseKey",
+          "ReportEventW",
+          "RegisterEventSourceW",
+          "RegOpenKeyExW",
+          "RegGetValueW",
+          "DeregisterEventSource"
+        ],
+        "KERNEL32.dll": [
+          "TlsFree",
+          "CreateActCtxW",
+          "ActivateActCtx",
+          "GetLastError",
+          "FindResourceW",
+          "GetWindowsDirectoryW",
+          "GetProcAddress",
+          "GetModuleHandleW",
+          "FreeLibrary",
+          "LoadLibraryExW",
+          "FindFirstFileExW",
+          "EnterCriticalSection",
+          "GetFullPathNameW",
+          "FindNextFileW",
+          "GetCurrentProcess",
+          "GetStdHandle",
+          "GetModuleHandleExW",
+          "GetModuleFileNameW",
+          "LeaveCriticalSection",
+          "GetEnvironmentVariableW",
+          "FindClose",
+          "GetFileAttributesW",
+          "MultiByteToWideChar",
+          "GetConsoleMode",
+          "GetFileAttributesExW",
+          "LoadLibraryA",
+          "WriteConsoleW",
+          "DeleteCriticalSection",
+          "WideCharToMultiByte",
+          "IsWow64Process",
+          "OutputDebugStringW",
+          "GetCurrentProcessId",
+          "TlsSetValue",
+          "TlsGetValue",
+          "TlsAlloc",
+          "InitializeCriticalSectionAndSpinCount",
+          "SetLastError",
+          "RaiseException",
+          "RtlPcToFileHeader",
+          "RtlUnwindEx",
+          "InitializeSListHead",
+          "IsDebuggerPresent",
+          "IsProcessorFeaturePresent",
+          "TerminateProcess",
+          "SetUnhandledExceptionFilter",
+          "UnhandledExceptionFilter",
+          "RtlVirtualUnwind",
+          "RtlLookupFunctionEntry",
+          "RtlCaptureContext",
+          "GetStringTypeW",
+          "SwitchToThread",
+          "GetCurrentThreadId",
+          "InitializeCriticalSectionEx",
+          "EncodePointer",
+          "DecodePointer",
+          "LCMapStringEx",
+          "QueryPerformanceCounter",
+          "GetSystemTimeAsFileTime"
+        ],
+        "USER32.dll": [
+          "MessageBoxW"
+        ],
+        "api-ms-win-crt-runtime-l1-1-0.dll": [
+          "terminate",
+          "_register_thread_local_exe_atexit_callback",
+          "_c_exit",
+          "__p___wargv",
+          "__p___argc",
+          "_exit",
+          "exit",
+          "_initterm_e",
+          "_errno",
+          "_initterm",
+          "_get_initial_wide_environment",
+          "_initialize_wide_environment",
+          "_configure_wide_argv",
+          "_set_app_type",
+          "_seh_filter_exe",
+          "_cexit",
+          "_crt_atexit",
+          "_register_onexit_function",
+          "_initialize_onexit_table",
+          "abort",
+          "_invoke_watson"
+        ],
+        "api-ms-win-crt-heap-l1-1-0.dll": [
+          "_set_new_mode",
+          "calloc",
+          "malloc",
+          "_callnewh",
+          "free"
+        ],
+        "api-ms-win-crt-time-l1-1-0.dll": [
+          "_time64",
+          "_gmtime64_s",
+          "wcsftime"
+        ],
+        "api-ms-win-crt-stdio-l1-1-0.dll": [
+          "__stdio_common_vfwprintf",
+          "__p__commode",
+          "fputwc",
+          "__acrt_iob_func",
+          "__stdio_common_vswprintf",
+          "_set_fmode",
+          "_wfsopen",
+          "fflush",
+          "setvbuf",
+          "__stdio_common_vsnwprintf_s"
+        ],
+        "api-ms-win-crt-locale-l1-1-0.dll": [
+          "_create_locale",
+          "___mb_cur_max_func",
+          "___lc_codepage_func",
+          "___lc_locale_name_func",
+          "__pctype_func",
+          "_configthreadlocale",
+          "setlocale",
+          "_lock_locales",
+          "_free_locale",
+          "_unlock_locales"
+        ],
+        "api-ms-win-crt-string-l1-1-0.dll": [
+          "strlen",
+          "strcmp",
+          "wcsncmp",
+          "toupper",
+          "strcpy_s",
+          "_wcsdup",
+          "wcsnlen"
+        ],
+        "api-ms-win-crt-convert-l1-1-0.dll": [
+          "_wtoi",
+          "wcstoul"
+        ],
+        "api-ms-win-crt-math-l1-1-0.dll": [
+          "__setusermatherr"
+        ]
+      },
+      "delay_imports": {},
+      "debug": [
+        {
+          "type": 2,
+          "timestamp": "0x6adaf2b3",
+          "size": 121,
+          "raw_ptr": "0x2162c",
+          "rsds_guid": "cf61f122-b185-458b-88e5-641df64f4096",
+          "age": 1,
+          "pdb_path": "D:\\a\\_work\\1\\s\\src\\runtime\\artifacts\\obj\\win-x64.Release\\corehost\\apphost\\standalone\\apphost.pdb"
+        },
+        {
+          "type": 12,
+          "timestamp": "0x6adaf2b3",
+          "size": 20,
+          "raw_ptr": "0x216a8"
+        },
+        {
+          "type": 13,
+          "timestamp": "0x6adaf2b3",
+          "size": 988,
+          "raw_ptr": "0x216bc"
+        },
+        {
+          "type": 20,
+          "timestamp": "0x6adaf2b3",
+          "size": 4,
+          "raw_ptr": "0x21ac0"
+        }
+      ],
+      "clr": null,
+      "authenticode_table": null
+    },
+    "NotchPixel.dll": {
+      "name": "NotchPixel.dll",
+      "path": "E:\\Codes\\Notch pixel\\Original app\\NotchPixel.dll",
+      "byte_length": 14229504,
+      "sha256": "129d4f9c3bcb01a7f8791ee2c390db14cf058b2d3482d72ac12ff33108fa0d31",
+      "format": "pe32-plus",
+      "machine": "0x8664",
+      "timestamp": "0xf341bf67",
+      "characteristics": "0x2022",
+      "dll_characteristics": "0x8160",
+      "subsystem": 2,
+      "image_base": "0x180000000",
+      "entry_point_rva": "0x0",
+      "sections": [
+        {
+          "name": ".text",
+          "virtual_address": 4096,
+          "virtual_address_hex": "0x1000",
+          "virtual_size": 13370725,
+          "raw_ptr": 4096,
+          "raw_ptr_hex": "0x1000",
+          "raw_size": 13373440,
+          "characteristics": "0x60000020"
+        },
+        {
+          "name": ".data",
+          "virtual_address": 13377536,
+          "virtual_address_hex": "0xcc2000",
+          "virtual_size": 780943,
+          "raw_ptr": 13377536,
+          "raw_ptr_hex": "0xcc2000",
+          "raw_size": 782336,
+          "characteristics": "0xc0000040"
+        },
+        {
+          "name": ".reloc",
+          "virtual_address": 14159872,
+          "virtual_address_hex": "0xd81000",
+          "virtual_size": 69276,
+          "raw_ptr": 14159872,
+          "raw_ptr_hex": "0xd81000",
+          "raw_size": 69632,
+          "characteristics": "0x42000040"
+        }
+      ],
+      "data_directories": {
+        "RESOURCE": {
+          "rva": "0x1000",
+          "size": 145736
+        },
+        "EXCEPTION": {
+          "rva": "0xe4c9c",
+          "size": 300204
+        },
+        "BASERELOC": {
+          "rva": "0xd81000",
+          "size": 69276
+        },
+        "DEBUG": {
+          "rva": "0x4b6e8",
+          "size": 28
+        },
+        "CLR_RUNTIME": {
+          "rva": "0x24948",
+          "size": 72
+        }
+      },
+      "exports": [],
+      "imports": {},
+      "delay_imports": {},
+      "debug": [
+        {
+          "type": 16,
+          "timestamp": "0x0",
+          "size": 0,
+          "raw_ptr": "0x0"
+        }
+      ],
+      "clr": {
+        "cli_header_rva": "0x24948",
+        "cli_header_offset": "0x24948",
+        "runtime_version": "2.5",
+        "flags": "0x4",
+        "entry_point_token": "0x6000789",
+        "metadata_rva": "0xac34c0",
+        "metadata_size": 1422696,
+        "resources_rva": "0x16b250",
+        "resources_offset": "0x16b250",
+        "resources_size": 3382004,
+        "strong_name_size": 0,
+        "ready_to_run": {
+          "signature": "RTR",
+          "version": "16.0",
+          "flags": "0x4a",
+          "n_sections": 15,
+          "entry_size": 100,
+          "header_rva": "0x24990",
+          "header_offset": "0x24990"
+        }
+      },
+      "authenticode_table": null,
+      "mvid": "a8b4cc76-5dc0-43f8-8bdb-b344bcad3320",
+      "metadata_table_counts": {
+        "0x0": 1,
+        "0x1": 1969,
+        "0x2": 1900,
+        "0x4": 12875,
+        "0x6": 22917,
+        "0x8": 2933,
+        "0x9": 508,
+        "0xa": 10699,
+        "0xb": 2637,
+        "0xc": 18324,
+        "0xd": 124,
+        "0xe": 1,
+        "0xf": 21,
+        "0x10": 15,
+        "0x11": 3567,
+        "0x15": 147,
+        "0x17": 352,
+        "0x18": 491,
+        "0x19": 469,
+        "0x1a": 30,
+        "0x1b": 2586,
+        "0x1c": 608,
+        "0x1d": 36,
+        "0x20": 1,
+        "0x23": 90,
+        "0x28": 24,
+        "0x29": 1472,
+        "0x2a": 33,
+        "0x2b": 1587,
+        "0x2c": 4
+      },
+      "namespace_counts": {
+        "(global/nested)": 1475,
+        "k": 52,
+        "l": 52,
+        "Q": 52,
+        "P": 52,
+        "d": 52,
+        "v": 52,
+        "M": 52,
+        "H": 21,
+        "NotchPixel.Scene": 12,
+        "NotchPixel.Services": 10,
+        "x": 7,
+        "NotchPixel": 3,
+        "NotchPixel.Taskbar": 2,
+        "NotchPixel.Platform": 2,
+        "NotchPixel.Configuration": 2,
+        "<PrivateImplementationDetails>{96C5179F-04A1-47DE-A62C-9D1A8CBDFB54}": 1,
+        "1{96C5179F-04A1-47DE-A62C-9D1A8CBDFB54}": 1
+      },
+      "manifest_resources": [
+        {
+          "token": "0x28000001",
+          "name": "NotchPixel.Localization.strings.ar.json",
+          "offset": 0,
+          "byte_length": 175017,
+          "sha256": "ef036178234e495abff6b4162036cb349b23a08baae9da97c13eaa94721e3bac",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u0643\u0644\u0645\u0627\u062a\u0643 \u0627\u0644\u062e\u0627\u0635\u0629 \u0628\u062d\u0631\u0648\u0641 \u0643\u0631\u0648\u0645 \u0645\u062f\u0628\u0628\u0629. \u0639\u0644\u0649 \u0633\u0637\u062d \u0627\u0644\u0645\u0643\u062a\u0628\u060c \u0627\u0644\u0643\u0644\u0645\u0627\u062a \u0641\u0642\u0637. \u0627\u0646\u0642\u0631 \u0644\u062a\u063a\u064a\u064a\u0631\u0647\ufffd"
+        },
+        {
+          "token": "0x28000002",
+          "name": "NotchPixel.Localization.strings.cs.json",
+          "offset": 175021,
+          "byte_length": 144994,
+          "sha256": "947d0a1725befa3879e4d172203f49d8b34398552490a6cd8af50678c9b80a8a",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Va\u0161e vlastn\u00ed slova v ostnat\u00fdch chromov\u00fdch p\u00edsmenech. Na plo\u0161e jen slova. Kliknut\u00edm je zm\u011bn\u00edte.\",\n  \"Change text...\": \"Zm\u011bnit"
+        },
+        {
+          "token": "0x28000003",
+          "name": "NotchPixel.Localization.strings.de.json",
+          "offset": 320019,
+          "byte_length": 148399,
+          "sha256": "b67bffe3e628371baf2db85ac342a19336d2e514e4af2ff999c112e7995a709e",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Deine eigenen Worte in stacheligen Chrom-Buchstaben. Auf dem Desktop nur die Worte. Klicke darauf, um sie zu \u00e4ndern.\",\n  \"Change text"
+        },
+        {
+          "token": "0x28000004",
+          "name": "NotchPixel.Localization.strings.en.json",
+          "offset": 468422,
+          "byte_length": 116509,
+          "sha256": "8ce4f599ba6cde9c9bb3cda1b4528d0eb228c6ff55920e48284bcf7f91b16c65",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\r\n  \"{0} is asking something\": \"{0} is asking something\",\r\n  \"Answer it in its terminal; nothing was typed.\": \"Answer it in its terminal; nothing was typed.\",\r\n  \"Could not type into its terminal\": \"Could not type into its terminal\",\r\n  \"I"
+        },
+        {
+          "token": "0x28000005",
+          "name": "NotchPixel.Localization.strings.es.json",
+          "offset": 584935,
+          "byte_length": 147332,
+          "sha256": "a725b2e8d2ab0849d27feee566cf755ed009839fc3a3713244173ca1ae6e16e0",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Tus propias palabras en letras de cromo con p\u00faas. En el escritorio, solo las palabras. Haz clic para cambiarlas.\",\n  \"Change text...\""
+        },
+        {
+          "token": "0x28000006",
+          "name": "NotchPixel.Localization.strings.fr.json",
+          "offset": 732271,
+          "byte_length": 151558,
+          "sha256": "2095ddfaa9adadb23d6227dfc6682ad75479d3760dd60d70d3b9374e4eb2be0a",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Vos propres mots en lettres de chrome h\u00e9riss\u00e9es. Sur le bureau, seulement les mots. Cliquez pour les changer.\",\n  \"Change text...\": "
+        },
+        {
+          "token": "0x28000007",
+          "name": "NotchPixel.Localization.strings.hi.json",
+          "offset": 883833,
+          "byte_length": 230518,
+          "sha256": "9501cb37787bcfa42048dc7f86451e5a1fec0e57403ae94893a9ced473b48d1e",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u0906\u092a\u0915\u0947 \u0905\u092a\u0928\u0947 \u0936\u092c\u094d\u0926, \u0928\u0941\u0915\u0940\u0932\u0947 \u0915\u094d\u0930\u094b\u092e \u0905\u0915\u094d\u0937\u0930\u094b\u0902 \u092e\u0947\u0902\u0964 \u0921\u0947\u0938\u094d\u0915\u091f\u0949\u092a"
+        },
+        {
+          "token": "0x28000008",
+          "name": "NotchPixel.Localization.strings.id.json",
+          "offset": 1114355,
+          "byte_length": 142371,
+          "sha256": "aefcc1637f70c0ef7d3c50339a5905301de20a142974c6c5299e225f0187f0c4",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Kata-kata Anda sendiri dalam huruf krom berduri. Di desktop, hanya kata-katanya. Klik untuk mengubahnya.\",\n  \"Change text...\": \"Ubah t"
+        },
+        {
+          "token": "0x28000009",
+          "name": "NotchPixel.Localization.strings.it.json",
+          "offset": 1256730,
+          "byte_length": 145442,
+          "sha256": "9906a26a790aeb4c1a613a0f7b751a3862470ccd5e40e35a8ceb4da7dd3a1cae",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Le tue parole in lettere cromate appuntite. Sul desktop, solo le parole. Fai clic per cambiarle.\",\n  \"Change text...\": \"Cambia testo.."
+        },
+        {
+          "token": "0x2800000a",
+          "name": "NotchPixel.Localization.strings.ja.json",
+          "offset": 1402176,
+          "byte_length": 168633,
+          "sha256": "5defd1f94c77782e590dd28b2ef7668648446f31c000918018a1dbd02a698b85",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u597d\u304d\u306a\u8a00\u8449\u3092\u3001\u30c8\u30b2\u306e\u3042\u308b\u30af\u30ed\u30fc\u30e0\u306e\u6587\u5b57\u3067\u3002\u30c7\u30b9\u30af\u30c8\u30c3\u30d7\u3067\u306f\u6587\u5b57\u3060\u3051\u3002\u30af\u30ea\u30c3\u30af\u3057\u3066\u5909\u66f4\u3002\",\n  "
+        },
+        {
+          "token": "0x2800000b",
+          "name": "NotchPixel.Localization.strings.ko.json",
+          "offset": 1570813,
+          "byte_length": 155333,
+          "sha256": "892fd9b423f61b0f2fac707615b232ca1c281cdb3a989ae7e9d86b11ae7e9fb8",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\uc6d0\ud558\ub294 \ubb38\uad6c\ub97c \ubfb0\uc871\ud55c \ud06c\ub86c \uae00\uc790\ub85c. \ubc14\ud0d5 \ud654\uba74\uc5d0\ub294 \uae00\uc790\ub9cc \ud45c\uc2dc\ub429\ub2c8\ub2e4. \ud074\ub9ad\ud574\uc11c \ubc14\uafb8\uc138\uc694.\",\n  \"Change "
+        },
+        {
+          "token": "0x2800000c",
+          "name": "NotchPixel.Localization.strings.nl.json",
+          "offset": 1726150,
+          "byte_length": 143538,
+          "sha256": "f01ff45d92c6c6bd2d58e2142f148cada7b4b584c8f04d7a7c73a7ce589fcfb9",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Je eigen woorden in stekelige chromen letters. Op het bureaublad alleen de woorden. Klik om ze te wijzigen.\",\n  \"Change text...\": \"Tek"
+        },
+        {
+          "token": "0x2800000d",
+          "name": "NotchPixel.Localization.strings.pl.json",
+          "offset": 1869692,
+          "byte_length": 144990,
+          "sha256": "c0461f199ccf209cde792ee80eefdb091a410e25e3c7ed7ded4e211f5b1b5a73",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Twoje w\u0142asne s\u0142owa w kolczastych, chromowanych literach. Na pulpicie same s\u0142owa. Kliknij, aby je zmieni\u0107.\",\n  \"Change text...\": \"Z"
+        },
+        {
+          "token": "0x2800000e",
+          "name": "NotchPixel.Localization.strings.pt-BR.json",
+          "offset": 2014686,
+          "byte_length": 144675,
+          "sha256": "302041fb5f89bfe2cde323588e9e4573467bc24e8b10a38cafb1b68207a8fae7",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Suas pr\u00f3prias palavras em letras cromadas com pontas. Na \u00e1rea de trabalho, s\u00f3 as palavras. Clique para mud\u00e1-las.\",\n  \"Change text."
+        },
+        {
+          "token": "0x2800000f",
+          "name": "NotchPixel.Localization.strings.ru.json",
+          "offset": 2159365,
+          "byte_length": 196034,
+          "sha256": "db4a33e1fb1cc71d0bc76404342e582f6b25885fed04a1cbc926e8fcbea2518f",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u0412\u0430\u0448\u0438 \u0441\u043e\u0431\u0441\u0442\u0432\u0435\u043d\u043d\u044b\u0435 \u0441\u043b\u043e\u0432\u0430 \u043a\u043e\u043b\u044e\u0447\u0438\u043c\u0438 \u0445\u0440\u043e\u043c\u0438\u0440\u043e\u0432\u0430\u043d\u043d\u044b\u043c\u0438 \u0431\u0443\u043a\u0432\u0430\u043c\u0438. \u041d\u0430 \u0440\u0430\u0431\u043e\u0447\u0435\u043c \u0441\u0442\u043e\u043b\ufffd"
+        },
+        {
+          "token": "0x28000010",
+          "name": "NotchPixel.Localization.strings.th.json",
+          "offset": 2355403,
+          "byte_length": 229885,
+          "sha256": "8d52a8966df884d091d8ca214096a2cf33883b3492deacb97e809e56651adcb9",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u0e04\u0e33\u0e02\u0e2d\u0e07\u0e04\u0e38\u0e13\u0e40\u0e2d\u0e07\u0e14\u0e49\u0e27\u0e22\u0e15\u0e31\u0e27\u0e2d\u0e31\u0e01\u0e29\u0e23\u0e42\u0e04\u0e23\u0e40\u0e21\u0e35\u0e22\u0e21\u0e21\u0e35\u0e2b\u0e19\u0e32\u0e21 \u0e1a\u0e19\u0e40\u0e14\u0e2a\u0e01\u0e4c\ufffd"
+        },
+        {
+          "token": "0x28000011",
+          "name": "NotchPixel.Localization.strings.tr.json",
+          "offset": 2585292,
+          "byte_length": 146809,
+          "sha256": "467d2e39cdf96d43056f1b1f8a79ff3df8538ab6734331c57c429fe160f2dd0b",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Kendi s\u00f6zc\u00fckleriniz, dikenli krom harflerle. Masa\u00fcst\u00fcnde yaln\u0131zca s\u00f6zc\u00fckler. De\u011fi\u015ftirmek i\u00e7in t\u0131klay\u0131n.\",\n  \"Change text.."
+        },
+        {
+          "token": "0x28000012",
+          "name": "NotchPixel.Localization.strings.uk.json",
+          "offset": 2732105,
+          "byte_length": 194120,
+          "sha256": "aaea42e28d180e53708526db10fc9a0b100eda18714ef0fe9657cde9e3650ba6",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u0412\u0430\u0448\u0456 \u0432\u043b\u0430\u0441\u043d\u0456 \u0441\u043b\u043e\u0432\u0430 \u043a\u043e\u043b\u044e\u0447\u0438\u043c\u0438 \u0445\u0440\u043e\u043c\u043e\u0432\u0430\u043d\u0438\u043c\u0438 \u043b\u0456\u0442\u0435\u0440\u0430\u043c\u0438. \u041d\u0430 \u0440\u043e\u0431\u043e\u0447\u043e\u043c\u0443 \u0441\u0442\u043e\u043b\u0456 \u043b\u0438\u0448\u0435 \ufffd"
+        },
+        {
+          "token": "0x28000013",
+          "name": "NotchPixel.Localization.strings.vi.json",
+          "offset": 2926229,
+          "byte_length": 156688,
+          "sha256": "9c0a696b2b57cbbd1cc937e5be415855c9fd5f0b07f0db1aefac2b5f70589510",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"Ch\u1eef c\u1ee7a ri\u00eang b\u1ea1n b\u1eb1ng k\u00fd t\u1ef1 cr\u00f4m c\u00f3 gai. Tr\u00ean m\u00e0n h\u00ecnh n\u1ec1n, ch\u1ec9 c\u00f3 ch\u1eef. Nh\u1ea5p \u0111\u1ec3 thay \u0111\u1ed5i.\",\n  \"Change"
+        },
+        {
+          "token": "0x28000014",
+          "name": "NotchPixel.Localization.strings.zh-Hans.json",
+          "offset": 3082921,
+          "byte_length": 137923,
+          "sha256": "1ff7fe842be89b25aae44e087ac5abc3a09bba1ceb6697b9c7375938dbed6204",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u4f60\u81ea\u5df1\u7684\u6587\u5b57\uff0c\u7528\u5e26\u5c16\u523a\u7684\u94ec\u91d1\u5c5e\u5b57\u6bcd\u5448\u73b0\u3002\u684c\u9762\u4e0a\u53ea\u663e\u793a\u6587\u5b57\u3002\u70b9\u51fb\u5373\u53ef\u66f4\u6539\u3002\",\n  \"Change text...\": \"\ufffd"
+        },
+        {
+          "token": "0x28000015",
+          "name": "NotchPixel.Localization.strings.zh-Hant.json",
+          "offset": 3220848,
+          "byte_length": 139677,
+          "sha256": "bd7277e1d79056c490c28a3a139e77a50e47171ffe6c986fb7b92cdf5f35d2f4",
+          "kind": "json",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "{\n  \"Your own words in spiked chrome letters. On the desktop, just the words. Click it to change them.\": \"\u4f60\u81ea\u5df1\u7684\u6587\u5b57\uff0c\u4ee5\u5e36\u5c16\u523a\u7684\u927b\u91d1\u5c6c\u5b57\u6bcd\u5448\u73fe\u3002\u684c\u9762\u4e0a\u53ea\u986f\u793a\u6587\u5b57\u3002\u6309\u4e00\u4e0b\u5373\u53ef\u8b8a\u66f4\u3002\",\n  \"Change text...\": "
+        },
+        {
+          "token": "0x28000016",
+          "name": "NotchPixel.Assets.logo-128.png",
+          "offset": 3360529,
+          "byte_length": 9896,
+          "sha256": "659875e545aab4490e74c43ff6183bc07090dbb1b908baaa2163f69fba2b8964",
+          "kind": "binary",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "89504e470d0a1a0a0000000d4948445200000080000000800806000000c33e61"
+        },
+        {
+          "token": "0x28000017",
+          "name": "NotchPixel.Assets.effects.chroma.ps",
+          "offset": 3370429,
+          "byte_length": 5832,
+          "sha256": "8985cc51f0d5ad4c8b03f869b201080151690357ff926de2c3ed8a7b85f03504",
+          "kind": "binary",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "0003fffffeff4d00435441421c000000080100000003ffff070000001c000000"
+        },
+        {
+          "token": "0x28000018",
+          "name": "NotchPixel.Assets.effects.chromablack.ps",
+          "offset": 3376265,
+          "byte_length": 5732,
+          "sha256": "ab06cf1d16834718406b99c7afcd172a5bf55b283f9dac03596789c7ab2f10f6",
+          "kind": "binary",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "0003fffffeff4d00435441421c000000080100000003ffff070000001c000000"
+        }
+      ]
+    },
+    "NotchPixel.Core.dll": {
+      "name": "NotchPixel.Core.dll",
+      "path": "E:\\Codes\\Notch pixel\\Original app\\NotchPixel.Core.dll",
+      "byte_length": 3100672,
+      "sha256": "95f9539232dfca4a3a6f3279e617fe16dd010b7d1fd42ec17220880b11cc1d4c",
+      "format": "pe32-plus",
+      "machine": "0x8664",
+      "timestamp": "0xd4fd1408",
+      "characteristics": "0x2022",
+      "dll_characteristics": "0x8160",
+      "subsystem": 3,
+      "image_base": "0x180000000",
+      "entry_point_rva": "0x0",
+      "sections": [
+        {
+          "name": ".text",
+          "virtual_address": 4096,
+          "virtual_address_hex": "0x1000",
+          "virtual_size": 2883724,
+          "raw_ptr": 4096,
+          "raw_ptr_hex": "0x1000",
+          "raw_size": 2887680,
+          "characteristics": "0x60000020"
+        },
+        {
+          "name": ".data",
+          "virtual_address": 2891776,
+          "virtual_address_hex": "0x2c2000",
+          "virtual_size": 186667,
+          "raw_ptr": 2891776,
+          "raw_ptr_hex": "0x2c2000",
+          "raw_size": 188416,
+          "characteristics": "0xc0000040"
+        },
+        {
+          "name": ".reloc",
+          "virtual_address": 3080192,
+          "virtual_address_hex": "0x2f0000",
+          "virtual_size": 18284,
+          "raw_ptr": 3080192,
+          "raw_ptr_hex": "0x2f0000",
+          "raw_size": 20480,
+          "characteristics": "0x42000040"
+        }
+      ],
+      "data_directories": {
+        "RESOURCE": {
+          "rva": "0x1000",
+          "size": 1128
+        },
+        "EXCEPTION": {
+          "rva": "0x2b43c",
+          "size": 122424
+        },
+        "BASERELOC": {
+          "rva": "0x2f0000",
+          "size": 18284
+        },
+        "DEBUG": {
+          "rva": "0xc3a0",
+          "size": 28
+        },
+        "CLR_RUNTIME": {
+          "rva": "0x1468",
+          "size": 72
+        }
+      },
+      "exports": [],
+      "imports": {},
+      "delay_imports": {},
+      "debug": [
+        {
+          "type": 16,
+          "timestamp": "0x0",
+          "size": 0,
+          "raw_ptr": "0x0"
+        }
+      ],
+      "clr": {
+        "cli_header_rva": "0x1468",
+        "cli_header_offset": "0x1468",
+        "runtime_version": "2.5",
+        "flags": "0x4",
+        "entry_point_token": "0x0",
+        "metadata_rva": "0x21d3b0",
+        "metadata_size": 471700,
+        "resources_rva": "0x5b780",
+        "resources_offset": "0x5b780",
+        "resources_size": 52536,
+        "strong_name_size": 0,
+        "ready_to_run": {
+          "signature": "RTR",
+          "version": "16.0",
+          "flags": "0x4b",
+          "n_sections": 15,
+          "entry_size": 100,
+          "header_rva": "0x14b0",
+          "header_offset": "0x14b0"
+        }
+      },
+      "authenticode_table": null,
+      "mvid": "bd2592e1-5c21-4d54-b6f2-4aa0e49900b2",
+      "metadata_table_counts": {
+        "0x0": 1,
+        "0x1": 330,
+        "0x2": 952,
+        "0x4": 3015,
+        "0x6": 9716,
+        "0x8": 1565,
+        "0x9": 256,
+        "0xa": 2548,
+        "0xb": 1127,
+        "0xc": 7898,
+        "0xf": 11,
+        "0x11": 807,
+        "0x15": 109,
+        "0x17": 201,
+        "0x18": 261,
+        "0x19": 137,
+        "0x1b": 1010,
+        "0x1d": 36,
+        "0x20": 1,
+        "0x23": 22,
+        "0x28": 2,
+        "0x29": 372,
+        "0x2a": 46,
+        "0x2b": 375
+      },
+      "namespace_counts": {
+        "(global/nested)": 380,
+        "V": 52,
+        "o": 52,
+        "G": 52,
+        "K": 52,
+        "S": 52,
+        "R": 52,
+        "X": 52,
+        "m": 52,
+        "b": 52,
+        "H": 31,
+        "NotchPixel.Core.Widgets": 12,
+        "NotchPixel.Core.Deck": 9,
+        "NotchPixel.Core.Wallpaper": 8,
+        "NotchPixel.Core.Taskbar": 8,
+        "NotchPixel.Core.Integrations": 8,
+        "NotchPixel.Core.Rules": 5,
+        "NotchPixel.Core.Agents": 5,
+        "NotchPixel.Core.Store": 4,
+        "NotchPixel.Core.Media": 3,
+        "NotchPixel.Core.Diagnostics": 3,
+        "NotchPixel.Core.Devices": 2,
+        "NotchPixel.Core.Motion": 1,
+        "NotchPixel.Core.Input": 1,
+        "NotchPixel.Core.Displays": 1,
+        "NotchPixel.Core.Activities": 1,
+        "<PrivateImplementationDetails>{5920079C-F645-41B2-AC12-522CC4AD9D69}": 1,
+        "1{5920079C-F645-41B2-AC12-522CC4AD9D69}": 1
+      },
+      "manifest_resources": [
+        {
+          "token": "0x28000001",
+          "name": "NotchPixel.Core.Fonts.geist-latin.woff2",
+          "offset": 0,
+          "byte_length": 29400,
+          "sha256": "19f9c92546aa300c312235e3125af1b81394d8db9a4bc4a425cd5b641d2d54e1",
+          "kind": "binary",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "774f463200010000000072d80014000000010108000072620001000000000000"
+        },
+        {
+          "token": "0x28000002",
+          "name": "NotchPixel.Core.Fonts.geist-mono-latin.woff2",
+          "offset": 29404,
+          "byte_length": 23128,
+          "sha256": "684ad5b531f81d43c1e8c7038262d5db7cdc1f68006e04d6c7769efa8d33c8cc",
+          "kind": "binary",
+          "resource_keys_sample": [],
+          "resource_keys_count": 0,
+          "preview": "774f46320001000000005a58001400000000a714000059e20001000000000000"
+        }
+      ]
+    },
+    "NotchPixel.Guard.dll": {
+      "name": "NotchPixel.Guard.dll",
+      "path": "E:\\Codes\\Notch pixel\\Original app\\NotchPixel.Guard.dll",
+      "byte_length": 4641280,
+      "sha256": "3c993ae2c48bfef612d0626788341642b8f80fc9d85982c4c38697fdd7175aac",
+      "format": "pe32-plus",
+      "machine": "0x8664",
+      "timestamp": "0x6b1c1ec3",
+      "characteristics": "0x2022",
+      "dll_characteristics": "0x160",
+      "subsystem": 2,
+      "image_base": "0x180000000",
+      "entry_point_rva": "0x2c1348",
+      "sections": [
+        {
+          "name": ".text",
+          "virtual_address": 4096,
+          "virtual_address_hex": "0x1000",
+          "virtual_size": 2913096,
+          "raw_ptr": 1024,
+          "raw_ptr_hex": "0x400",
+          "raw_size": 2913280,
+          "characteristics": "0x60000020"
+        },
+        {
+          "name": ".rdata",
+          "virtual_address": 2920448,
+          "virtual_address_hex": "0x2c9000",
+          "virtual_size": 1509450,
+          "raw_ptr": 2914304,
+          "raw_ptr_hex": "0x2c7800",
+          "raw_size": 1509888,
+          "characteristics": "0x40000040"
+        },
+        {
+          "name": ".data",
+          "virtual_address": 4431872,
+          "virtual_address_hex": "0x43a000",
+          "virtual_size": 1062520,
+          "raw_ptr": 4424192,
+          "raw_ptr_hex": "0x438200",
+          "raw_size": 15360,
+          "characteristics": "0xc0000040"
+        },
+        {
+          "name": ".pdata",
+          "virtual_address": 5496832,
+          "virtual_address_hex": "0x53e000",
+          "virtual_size": 197316,
+          "raw_ptr": 4439552,
+          "raw_ptr_hex": "0x43be00",
+          "raw_size": 197632,
+          "characteristics": "0x40000040"
+        },
+        {
+          "name": ".rsrc",
+          "virtual_address": 5697536,
+          "virtual_address_hex": "0x56f000",
+          "virtual_size": 964,
+          "raw_ptr": 4637184,
+          "raw_ptr_hex": "0x46c200",
+          "raw_size": 1024,
+          "characteristics": "0x40000040"
+        },
+        {
+          "name": ".reloc",
+          "virtual_address": 5701632,
+          "virtual_address_hex": "0x570000",
+          "virtual_size": 2740,
+          "raw_ptr": 4638208,
+          "raw_ptr_hex": "0x46c600",
+          "raw_size": 3072,
+          "characteristics": "0x42000040"
+        }
+      ],
+      "data_directories": {
+        "EXPORT": {
+          "rva": "0x4377b0",
+          "size": 112
+        },
+        "IMPORT": {
+          "rva": "0x437820",
+          "size": 300
+        },
+        "RESOURCE": {
+          "rva": "0x56f000",
+          "size": 964
+        },
+        "EXCEPTION": {
+          "rva": "0x53e000",
+          "size": 197316
+        },
+        "BASERELOC": {
+          "rva": "0x570000",
+          "size": 2740
+        },
+        "DEBUG": {
+          "rva": "0x3c0760",
+          "size": 112
+        },
+        "TLS": {
+          "rva": "0x3c0980",
+          "size": 40
+        },
+        "LOAD_CONFIG": {
+          "rva": "0x3c0620",
+          "size": 320
+        },
+        "IAT": {
+          "rva": "0x2c9000",
+          "size": 2272
+        }
+      },
+      "exports": [
+        {
+          "name": "DotNetRuntimeDebugHeader",
+          "ordinal": 1,
+          "rva": "0x43d030",
+          "file_offset": "0x43b230"
+        },
+        {
+          "name": "np_k",
+          "ordinal": 2,
+          "rva": "0x5e04",
+          "file_offset": "0x5204"
+        }
+      ],
+      "imports": {
+        "ADVAPI32.dll": [
+          "DeregisterEventSource",
+          "GetTokenInformation",
+          "ImpersonateLoggedOnUser",
+          "OpenProcessToken",
+          "OpenThreadToken",
+          "RegCloseKey",
+          "RegEnumKeyExW",
+          "RegNotifyChangeKeyValue",
+          "RegOpenKeyExW",
+          "RegQueryValueExW",
+          "RegisterEventSourceW",
+          "ReportEventW",
+          "RevertToSelf",
+          "AdjustTokenPrivileges",
+          "LookupPrivilegeValueW"
+        ],
+        "bcrypt.dll": [
+          "BCryptOpenAlgorithmProvider",
+          "BCryptImportKeyPair",
+          "BCryptHashData",
+          "BCryptGetProperty",
+          "BCryptGenerateKeyPair",
+          "BCryptGenRandom",
+          "BCryptFinishHash",
+          "BCryptFinalizeKeyPair",
+          "BCryptExportKey",
+          "BCryptDestroyKey",
+          "BCryptDestroyHash",
+          "BCryptCreateHash",
+          "BCryptCloseAlgorithmProvider",
+          "BCryptVerifySignature"
+        ],
+        "CRYPT32.dll": [
+          "CryptQueryObject",
+          "CryptImportPublicKeyInfoEx2",
+          "CryptFormatObject",
+          "CryptFindOIDInfo",
+          "CryptDecodeObject",
+          "CertVerifyTimeValidity",
+          "CertVerifyCertificateChainPolicy",
+          "CertStrToNameW",
+          "CertOpenStore",
+          "CertNameToStrW",
+          "CertGetValidUsages",
+          "CertGetNameStringW",
+          "CertGetIntendedKeyUsage",
+          "CertGetCertificateContextProperty",
+          "CertGetCertificateChain",
+          "CertAddCertificateContextToStore",
+          "CertAddCertificateLinkToStore",
+          "CertCloseStore",
+          "CertControlStore",
+          "CertCreateCertificateChainEngine",
+          "CertDuplicateCertificateContext",
+          "CertEnumCertificatesInStore",
+          "CertFindCertificateInStore",
+          "CertFindExtension",
+          "CertFreeCertificateChain",
+          "CertFreeCertificateChainEngine",
+          "CertFreeCertificateContext"
+        ],
+        "IPHLPAPI.DLL": [
+          "GetAdaptersAddresses",
+          "ConvertInterfaceNameToLuidW",
+          "ConvertInterfaceLuidToIndex",
+          "GetNetworkParams",
+          "GetPerAdapterInfo"
+        ],
+        "KERNEL32.dll": [
+          "InterlockedFlushSList",
+          "RtlPcToFileHeader",
+          "EncodePointer",
+          "TlsAlloc",
+          "TlsGetValue",
+          "TlsSetValue",
+          "TlsFree",
+          "RtlUnwindEx",
+          "InitializeSListHead",
+          "IsProcessorFeaturePresent",
+          "TerminateProcess",
+          "InitializeCriticalSectionAndSpinCount",
+          "SetUnhandledExceptionFilter",
+          "CancelIoEx",
+          "CancelSynchronousIo",
+          "CancelThreadpoolIo",
+          "CloseHandle",
+          "CloseThreadpoolIo",
+          "CloseThreadpoolWait",
+          "CloseThreadpoolWork",
+          "CreateEventExW",
+          "CreateFileW",
+          "CreateThread",
+          "CreateThreadpoolIo",
+          "CreateThreadpoolTimer",
+          "CreateThreadpoolWait",
+          "CreateThreadpoolWork",
+          "DeleteCriticalSection",
+          "DeleteFileW",
+          "DeviceIoControl",
+          "DuplicateHandle",
+          "EnterCriticalSection",
+          "ExpandEnvironmentStringsW",
+          "FileTimeToSystemTime",
+          "FlushFileBuffers",
+          "FormatMessageW",
+          "FreeLibrary",
+          "GetCPInfo",
+          "GetConsoleOutputCP",
+          "GetCurrentProcess",
+          "GetCurrentProcessorNumberEx",
+          "GetCurrentThread",
+          "GetCurrentThreadId",
+          "GetDynamicTimeZoneInformation",
+          "GetEnvironmentVariableW",
+          "GetFileInformationByHandleEx",
+          "GetFileType",
+          "GetFullPathNameW",
+          "GetLastError",
+          "GetLongPathNameW",
+          "GetModuleFileNameW",
+          "GetOverlappedResult",
+          "GetProcAddress",
+          "GetStdHandle",
+          "GetSystemTime",
+          "GetThreadPriority",
+          "GetTickCount64",
+          "GetTimeZoneInformation",
+          "InitializeConditionVariable",
+          "InitializeCriticalSection",
+          "LeaveCriticalSection",
+          "LoadLibraryExW",
+          "LocalAlloc",
+          "LocalFree",
+          "MultiByteToWideChar",
+          "OpenThread",
+          "QueryPerformanceCounter",
+          "QueryPerformanceFrequency",
+          "QueryUnbiasedInterruptTime",
+          "RaiseFailFastException",
+          "ReadFile",
+          "ResetEvent",
+          "ResumeThread",
+          "SetEvent",
+          "SetFileInformationByHandle",
+          "SetLastError",
+          "SetThreadErrorMode",
+          "SetThreadPriority",
+          "SetThreadpoolTimer",
+          "SetThreadpoolWait",
+          "Sleep",
+          "SleepConditionVariableCS",
+          "StartThreadpoolIo",
+          "SubmitThreadpoolWork",
+          "SystemTimeToFileTime",
+          "TzSpecificLocalTimeToSystemTime",
+          "VirtualAlloc",
+          "VirtualFree",
+          "WaitForMultipleObjectsEx",
+          "WaitForSingleObject",
+          "WaitForThreadpoolWaitCallbacks",
+          "WakeConditionVariable",
+          "WideCharToMultiByte",
+          "WriteFile",
+          "RaiseException",
+          "AddVectoredExceptionHandler",
+          "GetModuleHandleW",
+          "RtlVirtualUnwind",
+          "RtlCaptureContext",
+          "RtlRestoreContext",
+          "VerSetConditionMask",
+          "FlsAlloc",
+          "FlsGetValue",
+          "FlsSetValue",
+          "WaitForSingleObjectEx",
+          "CreateEventW",
+          "GetCurrentProcessId",
+          "SwitchToThread",
+          "SuspendThread",
+          "FlushProcessWriteBuffers",
+          "GetThreadContext",
+          "SetThreadContext",
+          "GetSystemTimeAsFileTime",
+          "CreateMemoryResourceNotification",
+          "QueryInformationJobObject",
+          "GetModuleHandleExW",
+          "GetProcessAffinityMask",
+          "VerifyVersionInfoW",
+          "InitializeContext",
+          "GetEnabledXStateFeatures",
+          "LocateXStateFeature",
+          "SetXStateFeaturesMask",
+          "VirtualQuery",
+          "DebugBreak",
+          "SleepEx",
+          "GlobalMemoryStatusEx",
+          "GetSystemInfo",
+          "GetLogicalProcessorInformation",
+          "GetLogicalProcessorInformationEx",
+          "GetLargePageMinimum",
+          "VirtualUnlock",
+          "VirtualAllocExNuma",
+          "IsProcessInJob",
+          "GetNumaHighestNodeNumber",
+          "GetProcessGroupAffinity",
+          "GetMaximumProcessorGroupCount",
+          "K32GetProcessMemoryInfo",
+          "IsDebuggerPresent",
+          "UnhandledExceptionFilter",
+          "RtlLookupFunctionEntry"
+        ],
+        "ncrypt.dll": [
+          "NCryptCreatePersistedKey",
+          "NCryptDeleteKey",
+          "NCryptFinalizeKey",
+          "NCryptFreeObject",
+          "NCryptGetProperty",
+          "NCryptImportKey",
+          "NCryptOpenKey",
+          "NCryptOpenStorageProvider",
+          "NCryptSetProperty",
+          "NCryptVerifySignature"
+        ],
+        "ole32.dll": [
+          "CoCreateGuid",
+          "CoGetApartmentType",
+          "CoInitializeEx",
+          "CoTaskMemAlloc",
+          "CoTaskMemFree",
+          "CoUninitialize",
+          "CoWaitForMultipleHandles"
+        ],
+        "WS2_32.dll": [
+          "Ordinal#3",
+          "Ordinal#22",
+          "Ordinal#21",
+          "Ordinal#19",
+          "Ordinal#18",
+          "Ordinal#16",
+          "Ordinal#10",
+          "Ordinal#7",
+          "Ordinal#5",
+          "Ordinal#2",
+          "Ordinal#115",
+          "WSASocketW",
+          "WSASend",
+          "WSARecv",
+          "WSAIoctl",
+          "WSAGetOverlappedResult",
+          "WSAEventSelect",
+          "FreeAddrInfoExW",
+          "FreeAddrInfoW",
+          "GetAddrInfoExW",
+          "GetAddrInfoW",
+          "GetNameInfoW",
+          "Ordinal#116",
+          "WSAConnect"
+        ],
+        "api-ms-win-crt-heap-l1-1-0.dll": [
+          "calloc",
+          "malloc",
+          "free",
+          "_callnewh"
+        ],
+        "api-ms-win-crt-math-l1-1-0.dll": [
+          "ceil",
+          "floor",
+          "modf",
+          "log"
+        ],
+        "api-ms-win-crt-string-l1-1-0.dll": [
+          "strcpy_s",
+          "strcpy",
+          "strcmp",
+          "strlen",
+          "wcsncmp",
+          "_stricmp"
+        ],
+        "api-ms-win-crt-convert-l1-1-0.dll": [
+          "strtoull"
+        ],
+        "api-ms-win-crt-stdio-l1-1-0.dll": [
+          "__stdio_common_vsnprintf_s"
+        ],
+        "api-ms-win-crt-runtime-l1-1-0.dll": [
+          "_initterm_e",
+          "_initialize_onexit_table",
+          "_seh_filter_dll",
+          "_execute_onexit_table",
+          "abort",
+          "terminate",
+          "_initterm",
+          "_cexit",
+          "_register_onexit_function",
+          "_crt_atexit",
+          "_initialize_narrow_environment",
+          "_configure_narrow_argv"
+        ]
+      },
+      "delay_imports": {},
+      "debug": [
+        {
+          "type": 2,
+          "timestamp": "0x6b1c1ec3",
+          "size": 127,
+          "raw_ptr": "0x3c02e4",
+          "rsds_guid": "fc325578-879a-4ee0-8e92-1a3605f68631",
+          "age": 1,
+          "pdb_path": "D:\\dev\\np-141\\src\\NotchPixel.Guard\\bin\\x64\\Release\\net10.0-windows\\win-x64\\native\\NotchPixel.Guard.pdb"
+        },
+        {
+          "type": 12,
+          "timestamp": "0x6b1c1ec3",
+          "size": 20,
+          "raw_ptr": "0x3c0364"
+        },
+        {
+          "type": 13,
+          "timestamp": "0x6b1c1ec3",
+          "size": 1196,
+          "raw_ptr": "0x3c0378"
+        },
+        {
+          "type": 20,
+          "timestamp": "0x6b1c1ec3",
+          "size": 4,
+          "raw_ptr": "0x3c084c"
+        }
+      ],
+      "clr": null,
+      "authenticode_table": null,
+      "version_info_strings": [
+        "VS_VERSION_INFO",
+        "VarFileInfo",
+        "Translation",
+        "StringFileInfo",
+        "000004b0",
+        "CompanyName",
+        "NotchPixel",
+        "FileDescription",
+        "NotchPixel.Guard",
+        "FileVersion",
+        "0.5.141.0",
+        "InternalName",
+        "NotchPixel.Guard.dll",
+        "LegalCopyright",
+        "Copyright (c) 2026 NotchPixel. All rights reserved.",
+        "OriginalFilename",
+        "NotchPixel.Guard.dll",
+        "ProductName",
+        "NotchPixel",
+        "ProductVersion",
+        "0.5.141.0",
+        "Assembly Version",
+        "0.5.141.0"
+      ],
+      "np_k_first_128_bytes_hex": "55415741565756534883ec48488d6c247033c0488945c0488945c8488bd98bf2488d4dc0e8737027004885db0f849c00000083fe200f8c93000000488d0522ad4800488378f8007573488b359c554300488b7e1040383f488bcfe80db30c00448bf048897db0448975bc4c8b7e184d85ff7515e8380100004c8bf8488d4e1849",
+      "classification": ".NET 10 NativeAOT unmanaged native DLL"
+    },
+    "NotchPixel.Guard.dat": {
+      "byte_length": 44,
+      "sha256": "8fdad02cc5e1898eccc9b7745c24990d1d60ab34761f974cfb5432ec7c57b77a",
+      "header_bytes_hex_first16": "21d40963be9c7ba9d1d28614cdb8f5c3"
+    },
+    "AppxSignature.p7x": {
+      "name": "AppxSignature.p7x",
+      "path": "E:\\Codes\\Notch pixel\\Original app\\AppxSignature.p7x",
+      "byte_length": 12215,
+      "sha256": "1f2d545e7ba5f20312a26c681814bed231ba7cfe1d5e0b8be5444aea0c94c91f",
+      "format": "non-pe"
+    },
+    "AppxBlockMap.xml": {
+      "name": "AppxBlockMap.xml",
+      "path": "E:\\Codes\\Notch pixel\\Original app\\AppxBlockMap.xml",
+      "byte_length": 366452,
+      "sha256": "db8c45650072d33cd388596ce9af4eec5e06ef1b30261d95caec09ff390d108d",
+      "format": "non-pe"
+    }
+  }
+}

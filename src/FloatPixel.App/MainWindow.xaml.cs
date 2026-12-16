@@ -1,0 +1,1893 @@
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Globalization;
+using System.IO;
+using System.Media;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using FloatPixel.Core.Entitlement;
+using FloatPixel.Core.Localization;
+using FloatPixel.Core.Motion;
+using FloatPixel.Core.Scene;
+using FloatPixel.Core.Services;
+using FloatPixel.Core.Settings;
+using FloatPixel.Views;
+using FloatPixel.Views.Panels;
+using Windows.Devices.Radios;
+using Brush = System.Windows.Media.Brush;
+using Color = System.Windows.Media.Color;
+using FontFamily = System.Windows.Media.FontFamily;
+
+namespace FloatPixel;
+
+public partial class MainWindow : Window
+{
+    private const int WM_CLIPBOARDUPDATE = 0x031D;
+    private const int WM_HOTKEY = 0x0312;
+    private const int HOTKEY_ID_TOGGLE = 1;
+    private const uint MOD_ALT = 0x0001;
+    private const uint MOD_CONTROL = 0x0002;
+    private const int GWL_EXSTYLE = -20;
+    private const int WS_EX_NOACTIVATE = 0x08000000;
+    private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private const uint WDA_NONE = 0x00000000;
+    private const uint WDA_EXCLUDEFROMCAPTURE = 0x00000011;
+
+    private readonly NotchSettings _settings;
+    private readonly LocalizationService _loc = new();
+    private readonly ClipboardHistoryService _clipboard = new();
+    private readonly ShelfService _shelf = new();
+    private readonly SystemMetricsService _metrics = new();
+    private readonly MediaSessionService _media = new();
+    private readonly SystemControlService _controls = new();
+    private readonly WeatherService _weather = new();
+    private readonly AgentMonitorService _agents = new();
+    private readonly NotificationService _notifications = new();
+    private readonly DeckServerService _deck = new();
+    private readonly ObsWebSocketService _obs = new();
+    private readonly LyricsService _lyrics = new();
+    private readonly TwitchChatService _twitchChat = new();
+    private readonly WindowEnumeratorService _windowEnumerator = new();
+    private readonly StartupService _startup = new();
+    private readonly PrivacySensorService _privacy = new();
+    private readonly DownloadsWatcherService _downloads = new();
+    private readonly SpringChannel _widthSpring = new(MotionSpec.CompactWidth);
+    private readonly SpringChannel _heightSpring = new(MotionSpec.CompactHeight);
+
+    private readonly DispatcherTimer _tickTimer;
+    private readonly DispatcherTimer _vizTimer;
+    private readonly DispatcherTimer _hoverOpenTimer;
+    private readonly DispatcherTimer _hoverCloseTimer;
+    private readonly DispatcherTimer _hudHideTimer;
+    private readonly Border[] _vizBars;
+
+    private int _vizPhase;
+    private bool _isMusicPlaying;
+    private int _lastTabIndex;
+    private bool _isCollapsing;
+    private bool _isSpringActive;
+    private bool _springTargetExpanded;
+    private double _springStartW;
+    private double _springTargetW;
+    private DateTimeOffset _lastSpringFrame = DateTimeOffset.UtcNow;
+    private bool _isExpanded;
+    private bool _isSlim;
+    private bool _isHudActive;
+    private bool _isInitializingUi = true;
+    private bool _hiddenByFullscreen;
+    private bool _manuallyHidden;
+    private int _focusRemainingSeconds;
+    private bool _focusRunning;
+    private string _clipFilter = "All";
+    private IntPtr _hwnd;
+    private byte[]? _lastThumbBytes;
+    private Brush? _mediaAlbumBrush;
+    private BitmapImage? _mediaAlbumBmp;
+    private MediaStateSnapshot? _lastMedia;
+    private WeatherSnapshot? _lastWeather;
+    private ObsRecordStatus? _lastObsStatus;
+    private int? _lastObservedVolume;
+    private bool? _lastObservedMute;
+    private string? _currentLyricsKey;
+    private LyricsResult? _currentLyricsResult;
+    private string? _lastActiveChatChannel;
+    private SettingsWindow? _settingsWindow;
+    private GamerStripWindow? _gamerStrip;
+    private CustomTaskbarWindow? _customTaskbar;
+    private LiveWallpaperWindow? _liveWallpaper;
+    private CardPanel _activePanel = CardPanel.Media;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool AddClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    [DllImport("user32.dll")]
+    private static extern int GetWindowLong(IntPtr hwnd, int nIndex);
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowLong(IntPtr hwnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll")]
+    private static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint dwAffinity);
+
+    [DllImport("user32.dll")]
+    private static extern bool LockWorkStation();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT { public int Left, Top, Right, Bottom; }
+
+    public LocalizationService Localization => _loc;
+    public NotchSettings Settings => _settings;
+    public bool IsFocusRunning => _focusRunning;
+    public bool IsFocusMidSession =>
+        !_focusRunning &&
+        _focusRemainingSeconds > 0 &&
+        _focusRemainingSeconds < Math.Max(1, _settings.FocusMinutes) * 60;
+    public bool IsObsConnected => _obs.IsConnected;
+    public bool IsObsRecording => _lastObsStatus?.IsRecording ?? false;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        _ = FreeEditionEntitlement.Instance.IsPermanentlyFree;
+
+        _settings = SettingsStore.Load();
+        _settings.RunAtStartup = _startup.IsEnabled();
+        _loc.Initialize(Assembly.GetExecutingAssembly(), _settings.Language);
+        _clipboard.Load(_settings.ClipboardKeepHours, _settings.ClipboardHistorySize);
+        _clipboard.SyncSnippets(_settings);
+        _shelf.Load();
+
+        ApplyThemeAndFontTokens();
+        ApplyLocalizedChrome();
+        WirePanelEvents();
+
+        _focusRemainingSeconds = Math.Max(1, _settings.FocusMinutes) * 60;
+        PanelWidgets.UpdateTimer(_focusRemainingSeconds, _settings.FocusMinutes, _settings.BreakMinutes, _focusRunning);
+        PanelWidgets.BuildCalendar(GetAccentBrush(), _loc);
+        PanelWidgets.SetNoteText(_settings.NoteText);
+        PanelWeb.Bind(_settings, _loc, () => SettingsStore.Save(_settings));
+        PanelLauncher.BindSlots(_settings, _loc, () => SettingsStore.Save(_settings));
+        PanelShelf.Refresh(_shelf.Items, _loc);
+        PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+        PanelNotifications.Refresh(_notifications.Items, _loc);
+        PanelDeck.UpdateState(_deck.IsRunning, _deck.EndpointUrl, _settings.NotifyPort, bindFailed: false, _loc);
+        RefreshChatPanel();
+
+        _deck.CommandReceived += cmd => Dispatcher.Invoke(() => HandleDeckCommand(cmd));
+        _obs.RecordStatusChanged += (_, status) => Dispatcher.Invoke(() => OnObsRecordStatusChanged(status));
+        _twitchChat.MessageReceived += (_, msg) => Dispatcher.Invoke(() => OnTwitchChatMessage(msg));
+        _twitchChat.StateChanged += (_, _) => Dispatcher.Invoke(RefreshChatPanel);
+        _downloads.IsEnabled = _settings.WatchDownloads;
+        _downloads.DownloadCompleted += (path, name) => Dispatcher.Invoke(() => OnDownloadCompleted(path, name));
+
+        var startPanel = ParsePanel(_settings.OpenOn.Equals("music", StringComparison.OrdinalIgnoreCase)
+            ? nameof(CardPanel.Media)
+            : _settings.LastPanel);
+        if (startPanel == CardPanel.Chat && !_settings.ChatEnabled)
+        {
+            startPanel = CardPanel.Media;
+        }
+        OpenPanel(startPanel, expandIfCollapsed: false);
+
+        _hoverOpenTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverDelayMs, 50, 1000)) };
+        _hoverOpenTimer.Tick += (_, _) => { _hoverOpenTimer.Stop(); SetExpanded(true); };
+
+        _hoverCloseTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MotionSpec.HoverCloseDelayMs) };
+        _hoverCloseTimer.Tick += (_, _) =>
+        {
+            _hoverCloseTimer.Stop();
+            if (!IsMouseOver) SetExpanded(false);
+        };
+
+        _hudHideTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MotionSpec.HudHoldMs) };
+        _hudHideTimer.Tick += (_, _) =>
+        {
+            _hudHideTimer.Stop();
+            _isHudActive = false;
+            if (!_isExpanded) ApplyCollapsedVisualState();
+        };
+
+        _tickTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _tickTimer.Tick += async (_, _) => await OnTickAsync();
+        _tickTimer.Start();
+
+        _vizBars = [VizBar0, VizBar1, VizBar2, VizBar3, VizBar4];
+        _vizTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MotionSpec.VisualizerIntervalMs) };
+        _vizTimer.Tick += (_, _) => AnimateVisualizerFrame();
+
+        _isInitializingUi = false;
+        Loaded += async (_, _) =>
+        {
+            ApplyCollapsedVisualState();
+            RepositionIsland();
+            SyncCompanionWindows();
+            _ = SyncObsConnectionAsync();
+            _ = SyncChatConnectionAsync();
+            await OnTickAsync();
+        };
+    }
+
+    private void WirePanelEvents()
+    {
+        PanelMedia.PreviousClicked += async (_, _) => await _media.PreviousTrackAsync();
+        PanelMedia.PlayPauseClicked += async (_, _) => await _media.TogglePlayPauseAsync();
+        PanelMedia.NextClicked += async (_, _) => await _media.NextTrackAsync();
+        PanelMedia.VolumeChanged += (_, pct) =>
+        {
+            if (_isInitializingUi || !_isExpanded) return;
+            _controls.SetVolumePercent(pct);
+            _lastObservedVolume = pct;
+            ShowHud(HudKind.Volume, _loc.T("Volume"), $"{pct}%");
+        };
+        PanelMedia.SeekRequested += async (_, ratio) =>
+        {
+            if (_lastMedia is { HasSession: true } media && media.Duration > TimeSpan.Zero)
+            {
+                var target = TimeSpan.FromTicks((long)(media.Duration.Ticks * Math.Clamp(ratio, 0.0, 1.0)));
+                await _media.SeekAsync(target);
+            }
+        };
+        PanelMedia.MusicMuteToggled += async (_, _) =>
+        {
+            _controls.ToggleSpeakerMute();
+            await RefreshControlsAsync(showVolumeHudOnChange: true);
+        };
+        PanelMedia.LyricsToggled += (_, _) =>
+        {
+            _settings.LyricsEnabled = !_settings.LyricsEnabled;
+            SettingsStore.Save(_settings);
+            if (_settings.LyricsEnabled && _lastMedia is { HasSession: true } media && !string.IsNullOrWhiteSpace(media.Title))
+            {
+                StartLyricsFetch($"{media.Title}|{media.Artist}", media.Title, media.Artist, media.Duration);
+            }
+            else if (!_settings.LyricsEnabled)
+            {
+                _currentLyricsResult = null;
+                PanelMedia.SetPlainLyrics([], "Lyrics are off");
+            }
+        };
+
+        PanelWeb.Bind(_settings, _loc, () => SettingsStore.Save(_settings));
+
+        PanelNotifications.ClearClicked += (_, _) =>
+        {
+            _notifications.Clear();
+            PanelNotifications.Refresh(_notifications.Items, _loc);
+        };
+
+        PanelShelf.SendToPhoneClicked += (_, _) => OpenPanel(CardPanel.Deck);
+        PanelShelf.ClearClicked += (_, _) =>
+        {
+            _shelf.Clear();
+            PanelShelf.Refresh(_shelf.Items, _loc);
+        };
+        PanelShelf.OpenFileRequested += (_, path) =>
+        {
+            if (File.Exists(path) || Directory.Exists(path))
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            }
+        };
+        PanelShelf.OpenFolderRequested += (_, item) =>
+        {
+            try
+            {
+                if (File.Exists(item.FullPath))
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{item.FullPath}\"") { UseShellExecute = true });
+                }
+                else if (Directory.Exists(item.FullPath))
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{item.FullPath}\"") { UseShellExecute = true });
+                }
+            }
+            catch { }
+        };
+        PanelShelf.RemoveRequested += (_, item) =>
+        {
+            _shelf.Remove(item.FullPath);
+            PanelShelf.Refresh(_shelf.Items, _loc);
+        };
+
+        PanelClipboard.FilterChanged += (_, f) =>
+        {
+            _clipFilter = f;
+            PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+        };
+        PanelClipboard.ClearClicked += (_, _) =>
+        {
+            _clipboard.Clear();
+            PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+        };
+        PanelClipboard.CopyItemRequested += (_, item) =>
+        {
+            try
+            {
+                if (item.IsImage && !string.IsNullOrEmpty(item.ImagePath) && File.Exists(item.ImagePath))
+                {
+                    var bmp = LoadBitmap(File.ReadAllBytes(item.ImagePath));
+                    if (bmp is not null) System.Windows.Clipboard.SetImage(bmp);
+                }
+                else
+                {
+                    System.Windows.Clipboard.SetText(item.Text);
+                }
+                ShowHud(HudKind.Copied, _loc.T("On the clipboard: {0}", _loc.T(item.KindLabel)), string.Empty);
+            }
+            catch { }
+        };
+        PanelClipboard.PinToggled += (_, item) =>
+        {
+            _clipboard.TogglePin(item.Id);
+            PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+        };
+        PanelClipboard.RemoveRequested += (_, item) =>
+        {
+            _clipboard.Remove(item.Id, _settings);
+            PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+        };
+        PanelClipboard.OcrRequested += async (_, item) => await RunClipboardOcrAsync(item);
+        PanelClipboard.LayoutToggled += (_, isList) =>
+        {
+            _settings.ClipboardList = isList;
+            SettingsStore.Save(_settings);
+        };
+
+        PanelWidgets.OpenNotificationsRequested += (_, _) => OpenPanel(CardPanel.Notifications);
+        PanelWidgets.TimerToggleRequested += (_, _) => ToggleFocusTimer();
+        PanelWidgets.TimerMinusRequested += (_, _) =>
+        {
+            _settings.FocusMinutes = Math.Max(5, _settings.FocusMinutes - 5);
+            _focusRemainingSeconds = _settings.FocusMinutes * 60;
+            PanelWidgets.UpdateTimer(_focusRemainingSeconds, _settings.FocusMinutes, _settings.BreakMinutes, _focusRunning);
+            SettingsStore.Save(_settings);
+        };
+        PanelWidgets.TimerPlusRequested += (_, _) =>
+        {
+            _settings.FocusMinutes = Math.Min(90, _settings.FocusMinutes + 5);
+            _focusRemainingSeconds = _settings.FocusMinutes * 60;
+            PanelWidgets.UpdateTimer(_focusRemainingSeconds, _settings.FocusMinutes, _settings.BreakMinutes, _focusRunning);
+            SettingsStore.Save(_settings);
+        };
+        PanelWidgets.NoteSaved += (_, note) =>
+        {
+            _settings.NoteText = note;
+            SettingsStore.Save(_settings);
+        };
+
+        PanelControls.BrightnessChanged += (_, pct) =>
+        {
+            _controls.SetBrightnessPercent(pct);
+            if (_settings.ShowBrightnessHud)
+            {
+                ShowHud(HudKind.Brightness, _loc.T("Brightness"), $"{pct}%");
+            }
+        };
+        PanelControls.VolumeChanged += (_, pct) =>
+        {
+            _controls.SetVolumePercent(pct);
+            _lastObservedVolume = pct;
+            if (_settings.ShowVolumeHud)
+            {
+                ShowHud(HudKind.Volume, _loc.T("Volume"), $"{pct}%");
+            }
+        };
+        PanelControls.WifiClicked += async (_, _) => { await _controls.ToggleRadioAsync(RadioKind.WiFi); await RefreshControlsAsync(); };
+        PanelControls.BluetoothClicked += async (_, _) => { await _controls.ToggleRadioAsync(RadioKind.Bluetooth); await RefreshControlsAsync(); };
+        PanelControls.NightLightClicked += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:nightlight") { UseShellExecute = true });
+        PanelControls.FocusClicked += (_, _) => ToggleFocusTimer();
+        PanelControls.MuteClicked += async (_, _) =>
+        {
+            _controls.ToggleSpeakerMute();
+            await RefreshControlsAsync(showVolumeHudOnChange: true);
+        };
+        PanelControls.SoundClicked += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true });
+        PanelControls.PowerModeClicked += async (_, mode) => { _controls.SetPowerMode(mode); await RefreshControlsAsync(); };
+        PanelControls.OutputDeviceSelected += async (_, idOrName) =>
+        {
+            if (_controls.SetDefaultOutputDevice(idOrName) || _controls.SetDefaultOutputDeviceByName(idOrName))
+            {
+                await RefreshControlsAsync();
+                ShowHud(HudKind.DeviceConnected, _loc.T("Switch audio output"), string.Empty);
+            }
+        };
+        PanelControls.PowerPlanSelected += async (_, id) =>
+        {
+            if (Enum.TryParse<PowerModeKind>(id, ignoreCase: true, out var mode))
+            {
+                _controls.SetPowerMode(mode);
+                await RefreshControlsAsync();
+            }
+        };
+        PanelControls.OpenWindowsSettingsRequested += (_, uri) =>
+        {
+            try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch { }
+        };
+
+        PanelLauncher.ScreenshotClicked += (_, _) => CaptureScreenshot();
+        PanelLauncher.SnipClicked += (_, _) => { try { Process.Start(new ProcessStartInfo("ms-screenclip:") { UseShellExecute = true }); } catch { } };
+        PanelLauncher.RecordClicked += (_, _) => { try { Process.Start(new ProcessStartInfo("ms-screenclip:") { UseShellExecute = true }); } catch { } };
+        PanelLauncher.CleanRamClicked += (_, _) => RunCleanRam();
+
+        PanelDeck.ToggleClicked += (_, _) => ToggleDeck();
+        PanelDeck.GetAppClicked += (_, _) =>
+        {
+            if (!_deck.IsRunning) ToggleDeck();
+            if (_deck.IsRunning) Process.Start(new ProcessStartInfo($"http://127.0.0.1:{_settings.NotifyPort}/") { UseShellExecute = true });
+        };
+
+        PanelCall.MicToggleClicked += async (_, _) =>
+        {
+            _controls.ToggleMicMute();
+            var snap = await _controls.ReadSnapshotAsync();
+            ApplyControlSnapshot(snap);
+            ShowHud(
+                snap.IsMicMuted ? HudKind.MicMuted : HudKind.MicLive,
+                _loc.T(snap.IsMicMuted ? "Microphone muted" : "Microphone on"),
+                string.Empty);
+        };
+        PanelCall.TestSpeakerClicked += (_, _) => SystemSounds.Asterisk.Play();
+        PanelCall.TestMicClicked += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true });
+        PanelCall.CheckCameraClicked += (_, _) => Process.Start(new ProcessStartInfo("microsoft.windows.camera:") { UseShellExecute = true });
+
+        PanelChat.ToggleChatRequested += async (_, _) =>
+        {
+            if (_twitchChat.State is ChatConnectionState.Connected or ChatConnectionState.Connecting)
+            {
+                await _twitchChat.DisconnectAsync();
+                RefreshChatPanel();
+            }
+            else if (TwitchChatService.IsValidChannelName(_settings.TwitchChannel))
+            {
+                _lastActiveChatChannel = TwitchChatService.NormalizeChannelName(_settings.TwitchChannel);
+                await _twitchChat.ConnectAsync(_settings.TwitchChannel);
+                RefreshChatPanel();
+            }
+            else
+            {
+                OpenSettingsWindow("Streaming");
+            }
+        };
+        PanelChat.ClearRequested += (_, _) =>
+        {
+            _twitchChat.ClearMessages();
+            RefreshChatPanel();
+        };
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        _hwnd = new WindowInteropHelper(this).Handle;
+
+        int exStyle = GetWindowLong(_hwnd, GWL_EXSTYLE);
+        SetWindowLong(_hwnd, GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+        ApplyCaptureVisibility();
+
+        AddClipboardFormatListener(_hwnd);
+        RegisterHotKey(_hwnd, HOTKEY_ID_TOGGLE, MOD_CONTROL | MOD_ALT, (uint)'N');
+        HwndSource.FromHwnd(_hwnd)?.AddHook(WndProc);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_hwnd != IntPtr.Zero)
+        {
+            UnregisterHotKey(_hwnd, HOTKEY_ID_TOGGLE);
+            RemoveClipboardFormatListener(_hwnd);
+        }
+
+        StopSpringLoop();
+        _tickTimer.Stop();
+        _vizTimer.Stop();
+        _hoverOpenTimer.Stop();
+        _hoverCloseTimer.Stop();
+        _hudHideTimer.Stop();
+
+        CloseCompanionWindows();
+        _settingsWindow?.Close();
+        _downloads.Dispose();
+        _deck.Dispose();
+        _obs.Dispose();
+        _twitchChat.Dispose();
+
+        base.OnClosed(e);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID_TOGGLE)
+        {
+            ToggleExpanded();
+            handled = true;
+        }
+        else if (msg == WM_CLIPBOARDUPDATE && _settings.ClipboardEnabled)
+        {
+            CaptureClipboardChange();
+        }
+        return IntPtr.Zero;
+    }
+
+    private void ApplyThemeAndFontTokens()
+    {
+        var appRes = System.Windows.Application.Current.Resources;
+        string fontKey = (_settings.Font ?? "geist").ToLowerInvariant() switch
+        {
+            "inter" => "InterFont",
+            "manrope" => "ManropeFont",
+            "notosans" => "NotoSansFont",
+            "nunito" => "NunitoFont",
+            "roboto" => "RobotoFont",
+            "quicksand" => "QuicksandFont",
+            _ => "GeistFont"
+        };
+        if (appRes[fontKey] is FontFamily chosenFont)
+        {
+            appRes["ActiveUiFont"] = chosenFont;
+        }
+
+        string accentKey = (_settings.Accent ?? "green").ToLowerInvariant() switch
+        {
+            "blue" => "AccentBlueBrush",
+            "white" => "AccentWhiteBrush",
+            "purple" => "AccentPurpleBrush",
+            "pink" => "AccentPinkBrush",
+            "orange" => "AccentOrangeBrush",
+            "teal" => "AccentTealBrush",
+            _ => "AccentGreenBrush"
+        };
+        if (appRes[accentKey] is Brush chosenAccent)
+        {
+            appRes["ActiveAccentBrush"] = chosenAccent;
+        }
+
+        string surfaceKey = (_settings.Surface ?? "black").ToLowerInvariant() switch
+        {
+            "glass" => "IslandGlassBrush",
+            "graphite" => "IslandGraphiteBrush",
+            _ => "IslandSurfaceBrush"
+        };
+        IslandShell.Background = (Brush)System.Windows.Application.Current.FindResource(surfaceKey);
+
+        _hoverOpenTimer?.Stop();
+        if (_hoverOpenTimer is not null)
+        {
+            _hoverOpenTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverDelayMs, 50, 1000));
+        }
+
+        ApplyCaptureVisibility();
+        if (_isExpanded)
+        {
+            ApplyShellScaleAndShape(expanded: true, baseCornerRadius: MotionSpec.ExpandedCornerRadius);
+        }
+        else if (_isHudActive)
+        {
+            ApplyShellScaleAndShape(expanded: false, baseCornerRadius: MotionSpec.CompactCornerRadius);
+        }
+        else
+        {
+            ApplyCollapsedVisualState();
+        }
+    }
+
+    private void ApplyCaptureVisibility()
+    {
+        if (_hwnd == IntPtr.Zero) return;
+        try
+        {
+            SetWindowDisplayAffinity(_hwnd, _settings.HideFromCaptures ? WDA_EXCLUDEFROMCAPTURE : WDA_NONE);
+        }
+        catch { }
+    }
+
+    private void ApplyLocalizedChrome()
+    {
+        TabBtnMedia.ToolTip = _loc.T("Nothing playing");
+        TabBtnWeb.ToolTip = _loc.T("Web");
+        TabBtnNotifications.ToolTip = _loc.T("Notifications");
+        TabBtnAgents.ToolTip = _loc.T("AI agents");
+        TabBtnShelf.ToolTip = _loc.T("Shelf");
+        TabBtnClipboard.ToolTip = _loc.T("Clipboard history");
+        TabBtnWidgets.ToolTip = _loc.T("Widgets");
+        TabBtnControls.ToolTip = _loc.T("Controls");
+        TabBtnLauncher.ToolTip = _loc.T("Apps and shortcuts");
+        TabBtnDeck.ToolTip = _loc.T("PC Deck");
+        TabBtnCall.ToolTip = _loc.T("Calls");
+        TabBtnChat.ToolTip = _loc.T("Chat");
+        TabBtnSettings.ToolTip = _loc.T("Settings");
+
+        TabBtnWeb.Visibility = _settings.WebPanel ? Visibility.Visible : Visibility.Collapsed;
+        TabBtnShelf.Visibility = _settings.ShelfEnabled ? Visibility.Visible : Visibility.Collapsed;
+        TabBtnClipboard.Visibility = _settings.ClipboardEnabled ? Visibility.Visible : Visibility.Collapsed;
+        TabBtnControls.Visibility = _settings.ControlsPanel ? Visibility.Visible : Visibility.Collapsed;
+        TabBtnLauncher.Visibility = _settings.LauncherPanel ? Visibility.Visible : Visibility.Collapsed;
+        TabBtnDeck.Visibility = _settings.DeckPanel ? Visibility.Visible : Visibility.Collapsed;
+        TabBtnCall.Visibility = _settings.ShowCallActivity ? Visibility.Visible : Visibility.Collapsed;
+        TabBtnChat.Visibility = _settings.ChatEnabled ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private Brush GetAccentBrush() => (Brush)System.Windows.Application.Current.FindResource("ActiveAccentBrush");
+
+    private void ApplyShellScaleAndShape(bool expanded, double baseCornerRadius)
+    {
+        double pct = expanded ? _settings.OpenSize : _settings.Size;
+        double scale = Math.Clamp(pct, 75, 150) / 100.0;
+        IslandScaleTransform.ScaleX = scale;
+        IslandScaleTransform.ScaleY = scale;
+
+        double roundnessFactor = Math.Clamp(_settings.CornerRoundness, 0, 100) / 100.0;
+        double r = baseCornerRadius * roundnessFactor;
+        bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
+
+        IslandShell.CornerRadius = isNotch ? new CornerRadius(0, 0, r, r) : new CornerRadius(r);
+        IslandShell.BorderThickness = isNotch ? new Thickness(1, 0, 1, 1) : new Thickness(1);
+    }
+
+    public void ShowHud(HudKind kind, string label, string value)
+    {
+        if (_isExpanded) return;
+
+        string iconKey = kind switch
+        {
+            HudKind.Volume => string.Equals(label, _loc.T("Muted"), StringComparison.OrdinalIgnoreCase) ||
+                              string.Equals(value, _loc.T("Muted"), StringComparison.OrdinalIgnoreCase)
+                ? "Lucide_VolumeX"
+                : "Lucide_Volume2",
+            HudKind.Brightness => "Lucide_Sun",
+            HudKind.MicMuted => "Lucide_MicOff",
+            HudKind.MicLive => "Lucide_Mic",
+            HudKind.Copied => "Lucide_Clipboard",
+            HudKind.TimerDone => "Lucide_Clock",
+            HudKind.DownloadDone => "Lucide_Download",
+            HudKind.Charging or HudKind.LowBattery or HudKind.Unplugged => "Lucide_Power",
+            HudKind.DeviceConnected or HudKind.DeviceDisconnected => "Lucide_Headphones",
+            HudKind.Notification when label.Contains("RAM", StringComparison.OrdinalIgnoreCase) => "Lucide_Zap",
+            HudKind.Notification when label.Contains("OBS", StringComparison.OrdinalIgnoreCase) => "Lucide_Record",
+            _ => "Lucide_Bell"
+        };
+
+        HudIconPath.Data = (Geometry)System.Windows.Application.Current.FindResource(iconKey);
+        HudLabelText.Text = label;
+        HudValueText.Text = value;
+
+        _isHudActive = true;
+        SlimStripView.Visibility = Visibility.Collapsed;
+        CompactView.Visibility = Visibility.Collapsed;
+        HudView.Visibility = Visibility.Visible;
+        ApplyShellScaleAndShape(expanded: false, baseCornerRadius: MotionSpec.CompactCornerRadius);
+        IslandShell.Width = MotionSpec.HudWidth;
+        IslandShell.Height = MotionSpec.HudHeight;
+        _hudHideTimer.Stop();
+        _hudHideTimer.Start();
+    }
+
+    private void CaptureClipboardChange()
+    {
+        try
+        {
+            if (System.Windows.Clipboard.ContainsImage())
+            {
+                var bmp = System.Windows.Clipboard.GetImage();
+                if (bmp is not null)
+                {
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(bmp));
+                    using var ms = new MemoryStream();
+                    enc.Save(ms);
+                    if (_clipboard.AddImage(ms.ToArray(), bmp.PixelWidth, bmp.PixelHeight, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+                    {
+                        PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                    }
+                }
+            }
+            else if (System.Windows.Clipboard.ContainsFileDropList())
+            {
+                var dropList = System.Windows.Clipboard.GetFileDropList();
+                var files = dropList.Cast<string>().ToList();
+                if (_clipboard.AddFiles(files, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+                {
+                    PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                }
+            }
+            else if (System.Windows.Clipboard.ContainsText())
+            {
+                var text = System.Windows.Clipboard.GetText();
+                if (_clipboard.AddText(text, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+                {
+                    PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                }
+            }
+        }
+        catch { }
+    }
+
+    public void RepositionIsland()
+    {
+        double maxScale = Math.Max(1.0, Math.Max(_settings.Size, _settings.OpenSize) / 100.0);
+        Width = Math.Ceiling(MotionSpec.ExpandedWidth * maxScale + 48);
+        Height = Math.Ceiling(MotionSpec.ExpandedHeight * maxScale + 48);
+
+        var area = SystemParameters.WorkArea;
+        bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
+        double gap = (_isSlim || isNotch) ? 0 : Math.Clamp(_settings.TopGapDip, 0, 36);
+
+        IslandShell.HorizontalAlignment = _settings.Position switch
+        {
+            nameof(IslandPosition.Left) => System.Windows.HorizontalAlignment.Left,
+            nameof(IslandPosition.Right) => System.Windows.HorizontalAlignment.Right,
+            _ => System.Windows.HorizontalAlignment.Center
+        };
+
+        Left = _settings.Position switch
+        {
+            nameof(IslandPosition.Left) => area.Left + 24,
+            nameof(IslandPosition.Right) => area.Right - Width - 24,
+            _ => area.Left + (area.Width - Width) / 2.0
+        };
+        Top = area.Top + gap;
+    }
+
+    public void ToggleIslandVisibility()
+    {
+        if (IsVisible)
+        {
+            _manuallyHidden = true;
+            Hide();
+        }
+        else
+        {
+            _manuallyHidden = false;
+            _hiddenByFullscreen = false;
+            Show();
+            RepositionIsland();
+        }
+    }
+
+    public void ToggleExpanded() => SetExpanded(!_isExpanded);
+
+    public void SetExpanded(bool expand)
+    {
+        bool reduce = _settings.ReduceMotion ?? false;
+
+        if (expand)
+        {
+            _isCollapsing = false;
+            _isExpanded = true;
+            _isSlim = false;
+            _isHudActive = false;
+            _hudHideTimer.Stop();
+
+            SlimStripView.Visibility = Visibility.Collapsed;
+            HudView.Visibility = Visibility.Collapsed;
+            CompactView.Visibility = Visibility.Collapsed;
+            ExpandedView.Visibility = Visibility.Visible;
+
+            ApplyShellScaleAndShape(expanded: true, baseCornerRadius: MotionSpec.ExpandedCornerRadius);
+            IslandShell.Padding = new Thickness(12, 6, 12, 8);
+            RepositionIsland();
+
+            if (!reduce)
+            {
+                double startW = double.IsNaN(IslandShell.ActualWidth) || IslandShell.ActualWidth < 50 ? MotionSpec.CompactWidth : IslandShell.ActualWidth;
+                double startH = double.IsNaN(IslandShell.ActualHeight) || IslandShell.ActualHeight < 8 ? MotionSpec.CompactHeight : IslandShell.ActualHeight;
+                ExpandedView.Opacity = 0.0;
+                StartSpringMorph(startW, startH, MotionSpec.ExpandedWidth, MotionSpec.ExpandedHeight, expanded: true);
+            }
+            else
+            {
+                StopSpringLoop();
+                IslandShell.BeginAnimation(WidthProperty, null);
+                IslandShell.BeginAnimation(HeightProperty, null);
+                IslandShell.Width = MotionSpec.ExpandedWidth;
+                IslandShell.Height = MotionSpec.ExpandedHeight;
+                ExpandedView.Opacity = 1.0;
+            }
+            return;
+        }
+
+        double targetW = _isSlim ? MotionSpec.SlimWidth : MotionSpec.CompactWidth;
+        double targetH = _isSlim ? MotionSpec.SlimHeight : MotionSpec.CompactHeight;
+
+        if (_isExpanded && !reduce && !_isCollapsing)
+        {
+            _isCollapsing = true;
+            _isExpanded = false;
+            double startW = double.IsNaN(IslandShell.ActualWidth) || IslandShell.ActualWidth < 50 ? MotionSpec.ExpandedWidth : IslandShell.ActualWidth;
+            double startH = double.IsNaN(IslandShell.ActualHeight) || IslandShell.ActualHeight < 8 ? MotionSpec.ExpandedHeight : IslandShell.ActualHeight;
+            StartSpringMorph(startW, startH, targetW, targetH, expanded: false);
+            return;
+        }
+
+        _isExpanded = false;
+        ApplyCollapsedVisualState();
+    }
+
+    private void ApplyCollapsedVisualState()
+    {
+        if (_isHudActive) return;
+
+        SlimStripView.Visibility = _isSlim ? Visibility.Visible : Visibility.Collapsed;
+        HudView.Visibility = Visibility.Collapsed;
+        CompactView.Visibility = !_isSlim ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedView.Visibility = Visibility.Collapsed;
+        ExpandedView.Opacity = 1.0;
+
+        double targetW = _isSlim ? MotionSpec.SlimWidth : MotionSpec.CompactWidth;
+        double targetH = _isSlim ? MotionSpec.SlimHeight : MotionSpec.CompactHeight;
+
+        ApplyShellScaleAndShape(
+            expanded: false,
+            baseCornerRadius: _isSlim ? MotionSpec.SlimCornerRadius : MotionSpec.CompactCornerRadius);
+        IslandShell.Padding = _isSlim ? new Thickness(0) : new Thickness(12, 4, 12, 4);
+
+        if (!(_settings.ReduceMotion ?? false))
+        {
+            double startW = double.IsNaN(IslandShell.ActualWidth) || IslandShell.ActualWidth < 50 ? targetW : IslandShell.ActualWidth;
+            double startH = double.IsNaN(IslandShell.ActualHeight) || IslandShell.ActualHeight < 8 ? targetH : IslandShell.ActualHeight;
+            StartSpringMorph(startW, startH, targetW, targetH, expanded: false);
+        }
+        else
+        {
+            StopSpringLoop();
+            IslandShell.BeginAnimation(WidthProperty, null);
+            IslandShell.BeginAnimation(HeightProperty, null);
+            IslandShell.Width = targetW;
+            IslandShell.Height = targetH;
+        }
+        RepositionIsland();
+    }
+
+    private void StartSpringMorph(double startW, double startH, double targetW, double targetH, bool expanded)
+    {
+        IslandShell.BeginAnimation(WidthProperty, null);
+        IslandShell.BeginAnimation(HeightProperty, null);
+        ExpandedView.BeginAnimation(OpacityProperty, null);
+
+        _springTargetExpanded = expanded;
+        _springStartW = startW;
+        _springTargetW = targetW;
+        _widthSpring.Snap(startW);
+        _heightSpring.Snap(startH);
+        _widthSpring.Target = targetW;
+        _heightSpring.Target = targetH;
+        _lastSpringFrame = DateTimeOffset.UtcNow;
+
+        if (!_isSpringActive)
+        {
+            _isSpringActive = true;
+            CompositionTarget.Rendering += OnSpringRenderFrame;
+        }
+    }
+
+    private void StopSpringLoop()
+    {
+        if (_isSpringActive)
+        {
+            _isSpringActive = false;
+            CompositionTarget.Rendering -= OnSpringRenderFrame;
+        }
+    }
+
+    private void OnSpringRenderFrame(object? sender, EventArgs e)
+    {
+        var now = DateTimeOffset.UtcNow;
+        double dt = (now - _lastSpringFrame).TotalSeconds;
+        _lastSpringFrame = now;
+        if (dt <= 0) dt = 1.0 / 60.0;
+
+        var baseline = _springTargetExpanded
+            ? SpringPresets.ExpandArrival
+            : (_isCollapsing ? SpringPresets.CollapseDeparture : SpringPresets.CompactResize);
+        var spec = SpringSpec.Scaled(baseline, _settings.Motion, _settings.AnimationSpeed);
+
+        double w = _widthSpring.Step(dt, spec);
+        double h = _heightSpring.Step(dt, spec);
+
+        IslandShell.Width = Math.Max(8.0, w);
+        IslandShell.Height = Math.Max(6.0, h);
+
+        // Shape leads, content follows (asymmetric content opacity)
+        double span = Math.Abs(_springTargetW - _springStartW);
+        double progress = span > 1.0 ? Math.Clamp(Math.Abs(w - _springStartW) / span, 0.0, 1.0) : 1.0;
+        if (_springTargetExpanded)
+        {
+            ExpandedView.Opacity = Math.Clamp((progress - 0.25) / 0.70, 0.0, 1.0);
+        }
+        else if (_isCollapsing)
+        {
+            ExpandedView.Opacity = Math.Clamp(1.0 - (progress / 0.35), 0.0, 1.0);
+        }
+
+        if (_widthSpring.IsSettled() && _heightSpring.IsSettled())
+        {
+            StopSpringLoop();
+            IslandShell.Width = _widthSpring.Target;
+            IslandShell.Height = _heightSpring.Target;
+
+            if (_isCollapsing)
+            {
+                _isCollapsing = false;
+                if (!_isExpanded) ApplyCollapsedVisualState();
+            }
+            else if (_springTargetExpanded)
+            {
+                ExpandedView.Opacity = 1.0;
+            }
+        }
+    }
+
+    public void OpenPanel(CardPanel panel, bool expandIfCollapsed = true)
+    {
+        var map = new (CardPanel Panel, UIElement View, Border Dot)[]
+        {
+            (CardPanel.Media, PanelMedia, DotMedia),
+            (CardPanel.Web, PanelWeb, DotWeb),
+            (CardPanel.Notifications, PanelNotifications, DotNotifications),
+            (CardPanel.Agents, PanelAgents, DotAgents),
+            (CardPanel.Shelf, PanelShelf, DotShelf),
+            (CardPanel.Clipboard, PanelClipboard, DotClipboard),
+            (CardPanel.Widgets, PanelWidgets, DotWidgets),
+            (CardPanel.Controls, PanelControls, DotControls),
+            (CardPanel.Launcher, PanelLauncher, DotLauncher),
+            (CardPanel.Deck, PanelDeck, DotDeck),
+            (CardPanel.Call, PanelCall, DotCall),
+            (CardPanel.Chat, PanelChat, DotChat)
+        };
+
+        int nextIdx = Array.FindIndex(map, x => x.Panel == panel);
+        if (nextIdx < 0)
+        {
+            nextIdx = 0;
+            panel = CardPanel.Media;
+        }
+
+        int direction = nextIdx >= _lastTabIndex ? 1 : -1;
+        _lastTabIndex = nextIdx;
+        _activePanel = panel;
+
+        var accent = GetAccentBrush();
+        foreach (var entry in map)
+        {
+            bool match = entry.Panel == panel;
+            entry.View.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+            entry.Dot.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+            entry.Dot.Background = accent;
+        }
+
+        if (_isExpanded && !(_settings.ReduceMotion ?? false))
+        {
+            var ease = (IEasingFunction)System.Windows.Application.Current.FindResource("EaseCubicOut");
+            var d = TimeSpan.FromMilliseconds(MotionSpec.TabSlideDurationMs);
+            PanelSlideTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(direction * MotionSpec.TabSlideOffsetDip, 0.0, d) { EasingFunction = ease });
+            PanelContainer.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1.0, d) { EasingFunction = ease });
+        }
+
+        _settings.LastPanel = panel.ToString();
+        if (!_isInitializingUi) SettingsStore.Save(_settings);
+        if (expandIfCollapsed && !_isExpanded) SetExpanded(true);
+    }
+
+    private static CardPanel ParsePanel(string? name)
+    {
+        if (string.Equals(name, "Apps", StringComparison.OrdinalIgnoreCase)) return CardPanel.Launcher;
+        if (string.Equals(name, "Calls", StringComparison.OrdinalIgnoreCase)) return CardPanel.Call;
+        return Enum.TryParse<CardPanel>(name, ignoreCase: true, out var parsed) ? parsed : CardPanel.Media;
+    }
+
+    private async Task OnTickAsync()
+    {
+        var now = DateTime.Now;
+        CompactRightText.Text = FormatCompactTime(now, _settings.TimeFormat);
+
+        var targetBounds = GetCurrentScreenBounds();
+        if (_settings.HideInFullscreen && !_manuallyHidden)
+        {
+            bool isFs = _windowEnumerator.IsForegroundFullscreen(targetBounds);
+            if (isFs && IsVisible)
+            {
+                _hiddenByFullscreen = true;
+                Hide();
+            }
+            else if (!isFs && _hiddenByFullscreen)
+            {
+                _hiddenByFullscreen = false;
+                Show();
+                RepositionIsland();
+            }
+        }
+        else if (_hiddenByFullscreen && !_manuallyHidden)
+        {
+            _hiddenByFullscreen = false;
+            Show();
+            RepositionIsland();
+        }
+
+        if (!_isExpanded && _settings.SlimWhenCovered)
+        {
+            bool covered = IsTopCenterCoveredByForegroundWindow();
+            if (covered != _isSlim)
+            {
+                _isSlim = covered;
+                SetExpanded(false);
+            }
+        }
+
+        if (_focusRunning)
+        {
+            if (_focusRemainingSeconds > 0) _focusRemainingSeconds--;
+            PanelWidgets.UpdateTimer(_focusRemainingSeconds, _settings.FocusMinutes, _settings.BreakMinutes, _focusRunning);
+            if (_focusRemainingSeconds == 0)
+            {
+                _focusRunning = false;
+                PanelWidgets.UpdateTimer(_focusRemainingSeconds, _settings.FocusMinutes, _settings.BreakMinutes, false);
+                var msg = _loc.T("Focus done, take a break");
+                _notifications.AddNotice("Float Pixel", _loc.T("Focus timer"), msg);
+                PanelNotifications.Refresh(_notifications.Items, _loc);
+                ShowHud(HudKind.TimerDone, _loc.T("Focus timer"), msg);
+            }
+        }
+
+        var snap = _metrics.Sample();
+        var netText = $"D {FormatRate(snap.DownloadBytesPerSec)}    U {FormatRate(snap.UploadBytesPerSec)}";
+        PanelWidgets.UpdateMetrics(snap, netText);
+        PanelWidgets.UpdateClockAndCountdown(now, _settings.TimeFormat, loc: _loc);
+
+        MemoryTrimmer.TrimIfDue(180);
+
+        if (_settings.PrivacyIndicator)
+        {
+            _privacy.Poll(out var privacyState);
+            if (privacyState.AnyActive)
+            {
+                PrivacyDot.Fill = new SolidColorBrush(privacyState.CameraActive
+                    ? Color.FromRgb(34, 197, 94)
+                    : Color.FromRgb(245, 158, 11));
+                PrivacyDot.ToolTip = string.IsNullOrWhiteSpace(privacyState.ActiveAppName)
+                    ? (privacyState.CameraActive ? "Camera active" : "Microphone active")
+                    : $"{(privacyState.CameraActive ? "Camera" : "Mic")}: {privacyState.ActiveAppName}";
+                PrivacyDot.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                PrivacyDot.Visibility = Visibility.Collapsed;
+            }
+        }
+        else
+        {
+            PrivacyDot.Visibility = Visibility.Collapsed;
+        }
+
+        _downloads.IsEnabled = _settings.WatchDownloads;
+        var activeDownload = _settings.WatchDownloads ? _downloads.Poll() : null;
+
+        if (_gamerStrip is { IsVisible: true })
+        {
+            double fps = _settings.OverlayFps ? Math.Max(0, 60.0 - (snap.GpuPercent * 0.1)) : 0.0;
+            double frametime = _settings.OverlayFrametime && fps > 0 ? 1000.0 / fps : 0.0;
+            _gamerStrip.UpdateFromSnapshot(snap, fps, frametime, now);
+        }
+
+        var media = await _media.GetCurrentAsync();
+        _lastMedia = media;
+        _isMusicPlaying = media.HasSession && media.IsPlaying;
+        bool showViz = _isMusicPlaying && !(_settings.ReduceMotion ?? false) && !string.Equals(_settings.Visualizer, "off", StringComparison.OrdinalIgnoreCase);
+        CompactVisualizer.Visibility = showViz ? Visibility.Visible : Visibility.Collapsed;
+        if (showViz && !_vizTimer.IsEnabled) _vizTimer.Start();
+        else if (!showViz && _vizTimer.IsEnabled) _vizTimer.Stop();
+
+        if (media.HasSession && !string.IsNullOrWhiteSpace(media.Title))
+        {
+            CompactCenterText.Text = media.Title;
+            if (media.ThumbnailBytes is not null && !ReferenceEquals(media.ThumbnailBytes, _lastThumbBytes))
+            {
+                _lastThumbBytes = media.ThumbnailBytes;
+                _mediaAlbumBmp = LoadBitmap(media.ThumbnailBytes);
+                if (_mediaAlbumBmp is not null)
+                {
+                    CompactArtImg.Source = _mediaAlbumBmp;
+                    _mediaAlbumBrush = new SolidColorBrush(ExtractDominantColor(media.ThumbnailBytes));
+                }
+            }
+
+            string trackKey = $"{media.Title}|{media.Artist}";
+            if (!string.Equals(trackKey, _currentLyricsKey, StringComparison.Ordinal))
+            {
+                _currentLyricsKey = trackKey;
+                _currentLyricsResult = null;
+                if (_settings.LyricsEnabled)
+                {
+                    StartLyricsFetch(trackKey, media.Title, media.Artist, media.Duration);
+                }
+                else
+                {
+                    PanelMedia.SetPlainLyrics([], "Lyrics are off");
+                }
+            }
+            else if (_settings.LyricsEnabled && _currentLyricsResult is not null)
+            {
+                ApplyLyricsToMediaPanel(_currentLyricsResult, media.Position);
+            }
+        }
+        else
+        {
+            _currentLyricsKey = null;
+            _currentLyricsResult = null;
+            if (string.Equals(_settings.IdleShows, "weather", StringComparison.OrdinalIgnoreCase))
+            {
+                _lastWeather = await _weather.GetWeatherAsync(_settings.WeatherLatitude, _settings.WeatherLongitude, _settings.WeatherFahrenheit);
+            }
+            CompactCenterText.Text = activeDownload is not null
+                ? $"{DownloadsWatcherService.FormatRate(activeDownload.BytesPerSecond)} · {activeDownload.FileName}"
+                : BuildCompactIdleText(now, snap);
+        }
+
+        PanelMedia.UpdateMedia(media, _mediaAlbumBrush ?? GetAccentBrush(), _mediaAlbumBmp, _mediaAlbumBrush, _loc);
+
+        if (_customTaskbar is { IsVisible: true })
+        {
+            var openWindows = _windowEnumerator.EnumerateWindows();
+            var windowTuples = openWindows.Select(w => (w.Hwnd, w.Title)).ToList();
+            var activeHwnd = openWindows.FirstOrDefault(w => w.IsForeground)?.Hwnd ?? IntPtr.Zero;
+            _customTaskbar.UpdateWindows(windowTuples, activeHwnd);
+            _customTaskbar.UpdateNowPlaying(media.Title, media.Artist, media.IsPlaying, _mediaAlbumBmp);
+            _customTaskbar.UpdateFocusTimer(_focusRemainingSeconds, _focusRunning);
+            _customTaskbar.UpdateClock(now, _settings.TimeFormat);
+        }
+
+        if (_isExpanded)
+        {
+            if (_activePanel is CardPanel.Controls or CardPanel.Call or CardPanel.Media)
+            {
+                await RefreshControlsAsync(showVolumeHudOnChange: true);
+            }
+            if (_activePanel == CardPanel.Widgets)
+            {
+                _lastWeather = await _weather.GetWeatherAsync(_settings.WeatherLatitude, _settings.WeatherLongitude, _settings.WeatherFahrenheit);
+                PanelWidgets.UpdateWeather(_lastWeather);
+            }
+            if (_activePanel == CardPanel.Agents && _settings.AgentsEnabled)
+            {
+                PanelAgents.Refresh(_agents.PollActiveAgents(), _loc);
+            }
+        }
+        else if (_settings.ShowVolumeHud)
+        {
+            await RefreshControlsAsync(showVolumeHudOnChange: true);
+        }
+    }
+
+    private string BuildCompactIdleText(DateTime now, SystemMetricsSnapshot snap)
+    {
+        if (_focusRunning)
+        {
+            return FormatTimer(_focusRemainingSeconds);
+        }
+
+        return (_settings.IdleShows ?? "empty").ToLowerInvariant() switch
+        {
+            "clock" => now.ToString("ddd, MMM d", CultureInfo.CurrentCulture),
+            "weather" => _lastWeather is not null
+                ? $"{_lastWeather.Temp}{_lastWeather.UnitSymbol} · {_loc.T(_lastWeather.Condition)}"
+                : _loc.T("Weather"),
+            "stats" => $"CPU {snap.CpuPercent:F0}% · RAM {snap.RamPercent:F0}%",
+            "battery" => snap.BatteryPercent.HasValue
+                ? (snap.IsCharging ? $"{snap.BatteryPercent.Value}% · {_loc.T("Charging")}" : $"{snap.BatteryPercent.Value}%")
+                : _loc.T("Battery"),
+            _ => "Float Pixel"
+        };
+    }
+
+    private static string FormatCompactTime(DateTime now, string? timeFormat) =>
+        (timeFormat ?? "system").ToLowerInvariant() switch
+        {
+            "12h" or "hour12" or "12-hour" => now.ToString("h:mm", CultureInfo.CurrentCulture),
+            "24h" or "24-hour" => now.ToString("HH:mm", CultureInfo.InvariantCulture),
+            _ => now.ToString("t", CultureInfo.CurrentCulture)
+        };
+
+    private async Task RefreshControlsAsync(bool showVolumeHudOnChange = false)
+    {
+        var c = await _controls.ReadSnapshotAsync();
+        ApplyControlSnapshot(c, showVolumeHudOnChange);
+    }
+
+    private void ApplyControlSnapshot(SystemControlSnapshot c, bool showVolumeHudOnChange = false)
+    {
+        if (showVolumeHudOnChange &&
+            _settings.ShowVolumeHud &&
+            _lastObservedVolume.HasValue &&
+            (_lastObservedVolume.Value != c.VolumePercent || _lastObservedMute != c.IsMuted))
+        {
+            ShowHud(
+                HudKind.Volume,
+                c.IsMuted ? _loc.T("Muted") : _loc.T("Volume"),
+                c.IsMuted ? _loc.T("Muted") : $"{c.VolumePercent}%");
+        }
+
+        _lastObservedVolume = c.VolumePercent;
+        _lastObservedMute = c.IsMuted;
+
+        PanelMedia.UpdateVolume(c.VolumePercent);
+        PanelMedia.SetMuted(c.IsMuted);
+        PanelControls.ApplySnapshot(c, _focusRunning, _loc);
+        PanelCall.ApplySnapshot(c, _loc);
+    }
+
+    private void StartLyricsFetch(string trackKey, string title, string artist, TimeSpan duration)
+    {
+        PanelMedia.SetPlainLyrics([], "Finding the lyrics…");
+        _ = Task.Run(async () =>
+        {
+            var result = await _lyrics.GetLyricsAsync(title, artist, duration > TimeSpan.Zero ? duration : null);
+            await Dispatcher.InvokeAsync(() =>
+            {
+                if (!string.Equals(_currentLyricsKey, trackKey, StringComparison.Ordinal) || !_settings.LyricsEnabled)
+                {
+                    return;
+                }
+                _currentLyricsResult = result;
+                ApplyLyricsToMediaPanel(result, _lastMedia?.Position ?? TimeSpan.Zero);
+            });
+        });
+    }
+
+    private void ApplyLyricsToMediaPanel(LyricsResult result, TimeSpan position)
+    {
+        switch (result.Status)
+        {
+            case LyricsFetchStatus.FoundSynced:
+                PanelMedia.SetLyrics(_lyrics.GetCurrentLine(result, position), null);
+                break;
+            case LyricsFetchStatus.FoundPlain:
+                PanelMedia.SetPlainLyrics(result.PlainLines, "Not timed to the song. Scroll to follow along.");
+                break;
+            case LyricsFetchStatus.NetworkError:
+                PanelMedia.SetPlainLyrics([], "Couldn't reach the lyrics library");
+                break;
+            default:
+                PanelMedia.SetPlainLyrics([], "No lyrics for this song");
+                break;
+        }
+    }
+
+    private async Task SyncObsConnectionAsync()
+    {
+        if (_settings.ObsEnabled)
+        {
+            if (!_obs.IsConnected || _obs.ConnectedPort != _settings.ObsPort)
+            {
+                bool ok = await _obs.ConnectAsync(_settings.ObsPort);
+                if (ok)
+                {
+                    _lastObsStatus = await _obs.GetRecordStatusAsync();
+                }
+            }
+        }
+        else if (_obs.IsConnected)
+        {
+            await _obs.DisconnectAsync();
+            _lastObsStatus = null;
+        }
+    }
+
+    private void OnObsRecordStatusChanged(ObsRecordStatus status)
+    {
+        bool? wasRecording = _lastObsStatus?.IsRecording;
+        _lastObsStatus = status;
+
+        if (wasRecording.HasValue && wasRecording.Value != status.IsRecording)
+        {
+            ShowHud(
+                HudKind.Notification,
+                _loc.T(status.IsRecording ? "OBS: start recording" : "OBS: stop recording"),
+                status.Timecode);
+        }
+    }
+
+    public async Task<string> ConnectObsAndReportAsync()
+    {
+        bool ok = await _obs.ConnectAsync(_settings.ObsPort);
+        if (ok)
+        {
+            _lastObsStatus = await _obs.GetRecordStatusAsync();
+            return _loc.T("Found OBS on this PC: port {0}, password read from OBS. Nothing to set up.", _settings.ObsPort);
+        }
+        return _obs.LastError ?? _loc.T("OBS Studio is not installed on this PC.");
+    }
+
+    public async Task TriggerObsFromTrayAsync()
+    {
+        if (!_obs.IsConnected)
+        {
+            if (!_settings.ObsEnabled)
+            {
+                _settings.ObsEnabled = true;
+                SettingsStore.Save(_settings);
+            }
+            bool connected = await _obs.ConnectAsync(_settings.ObsPort);
+            if (!connected)
+            {
+                OpenSettingsWindow("Streaming");
+                return;
+            }
+        }
+
+        var status = await _obs.ToggleRecordAsync();
+        _lastObsStatus = status;
+        ShowHud(
+            HudKind.Notification,
+            _loc.T(status.IsRecording ? "OBS: start recording" : "OBS: stop recording"),
+            status.Timecode);
+    }
+
+    private async Task SyncChatConnectionAsync()
+    {
+        string normalized = TwitchChatService.NormalizeChannelName(_settings.TwitchChannel);
+        if (_settings.ChatEnabled && TwitchChatService.IsValidChannelName(normalized))
+        {
+            if (_twitchChat.State == ChatConnectionState.Disconnected ||
+                !string.Equals(_lastActiveChatChannel, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                _lastActiveChatChannel = normalized;
+                await _twitchChat.ConnectAsync(normalized);
+            }
+        }
+        else if (_twitchChat.State != ChatConnectionState.Disconnected)
+        {
+            _lastActiveChatChannel = null;
+            await _twitchChat.DisconnectAsync();
+        }
+        RefreshChatPanel();
+    }
+
+    private void OnTwitchChatMessage(TwitchChatMessage msg)
+    {
+        PanelChat.AppendMessage(new ChatMessageItem(msg.Author, msg.ColorHex, msg.Text));
+    }
+
+    private void RefreshChatPanel()
+    {
+        bool hasChannel = TwitchChatService.IsValidChannelName(_settings.TwitchChannel);
+        bool isConnected = _twitchChat.State == ChatConnectionState.Connected;
+        bool isRunning = _twitchChat.State is ChatConnectionState.Connected or ChatConnectionState.Connecting;
+        string statusText = _twitchChat.State switch
+        {
+            ChatConnectionState.Connected => $"#{_twitchChat.CurrentChannel}",
+            ChatConnectionState.Connecting => _loc.T("Connecting to chat…"),
+            ChatConnectionState.Error => _twitchChat.LastError ?? _loc.T("Twitch cannot be reached."),
+            _ => _loc.T("Chat overlay is stopped.")
+        };
+
+        var items = _twitchChat.Messages
+            .Select(m => new ChatMessageItem(m.Author, m.ColorHex, m.Text))
+            .ToList();
+
+        PanelChat.Refresh(items, statusText, isConnected, isRunning, _loc, hasChannel);
+    }
+
+    private void SyncCompanionWindows()
+    {
+        bool glassSurface = string.Equals(_settings.Surface, "glass", StringComparison.OrdinalIgnoreCase);
+
+        if (_settings.GamerOverlay)
+        {
+            _gamerStrip ??= new GamerStripWindow();
+            _gamerStrip.Configure(
+                _settings.StripPosition,
+                _settings.StripOpacity,
+                _settings.OverlayFps,
+                _settings.OverlayFrametime,
+                _settings.OverlayCpu,
+                _settings.OverlayGpu,
+                _settings.OverlayRam,
+                _settings.OverlayNetwork,
+                _settings.OverlayUpload,
+                _settings.OverlayClock,
+                _settings.NetworkInBits,
+                _settings.TimeFormat,
+                glassSurface);
+            _gamerStrip.SetHideFromCaptures(_settings.HideFromCaptures);
+            if (!_gamerStrip.IsVisible)
+            {
+                _gamerStrip.Show();
+                _gamerStrip.Reposition();
+            }
+        }
+        else if (_gamerStrip is not null)
+        {
+            _gamerStrip.Close();
+            _gamerStrip = null;
+        }
+
+        if (_settings.TaskbarEnabled)
+        {
+            if (_customTaskbar is null)
+            {
+                _customTaskbar = new CustomTaskbarWindow();
+                _customTaskbar.WindowClicked += (_, hwnd) => _windowEnumerator.ActivateWindow(hwnd);
+                _customTaskbar.WindowCloseRequested += (_, hwnd) => _windowEnumerator.CloseWindow(hwnd);
+                _customTaskbar.MediaClicked += (_, _) => { Show(); OpenPanel(CardPanel.Media); };
+                _customTaskbar.FocusTimerClicked += (_, _) => { Show(); OpenPanel(CardPanel.Widgets); };
+                _customTaskbar.SettingsClicked += (_, _) => OpenSettingsWindow();
+            }
+            _customTaskbar.Configure(_settings.TaskbarAutoHide, _settings.TaskbarShowTray, glassSurface, _settings.TimeFormat);
+            _customTaskbar.ApplyLocalization(_loc);
+            if (!_customTaskbar.IsVisible)
+            {
+                _customTaskbar.Show();
+                _customTaskbar.Reposition();
+            }
+        }
+        else if (_customTaskbar is not null)
+        {
+            _customTaskbar.Close();
+            _customTaskbar = null;
+        }
+
+        if (_settings.WallpaperEnabled &&
+            !string.IsNullOrWhiteSpace(_settings.WallpaperPath) &&
+            File.Exists(_settings.WallpaperPath))
+        {
+            if (_liveWallpaper is null)
+            {
+                _liveWallpaper = new LiveWallpaperWindow();
+                _liveWallpaper.MediaFailed += (_, err) => Dispatcher.Invoke(() =>
+                {
+                    _notifications.AddNotice("Float Pixel", _loc.T("Wallpaper"), err);
+                    PanelNotifications.Refresh(_notifications.Items, _loc);
+                });
+            }
+            _liveWallpaper.Configure(_settings.WallpaperPath, _settings.WallpaperVolume, _settings.WallpaperDim);
+            if (!_liveWallpaper.IsVisible)
+            {
+                _liveWallpaper.Show();
+                _liveWallpaper.AttachToDesktop();
+            }
+            _liveWallpaper.Resume();
+        }
+        else if (_liveWallpaper is not null)
+        {
+            _liveWallpaper.Stop();
+            _liveWallpaper.Close();
+            _liveWallpaper.Dispose();
+            _liveWallpaper = null;
+        }
+    }
+
+    private void CloseCompanionWindows()
+    {
+        if (_gamerStrip is not null)
+        {
+            _gamerStrip.Close();
+            _gamerStrip = null;
+        }
+        if (_customTaskbar is not null)
+        {
+            _customTaskbar.Close();
+            _customTaskbar = null;
+        }
+        if (_liveWallpaper is not null)
+        {
+            _liveWallpaper.Stop();
+            _liveWallpaper.Close();
+            _liveWallpaper.Dispose();
+            _liveWallpaper = null;
+        }
+    }
+
+    public bool IsRunAtStartupEnabled() => _startup.IsEnabled();
+
+    public void SetRunAtStartup(bool enabled)
+    {
+        _startup.SetEnabled(enabled);
+        _settings.RunAtStartup = _startup.IsEnabled();
+        SettingsStore.Save(_settings);
+    }
+
+    public void ToggleFocusTimerFromTray() => ToggleFocusTimer();
+
+    public void ApplyExternalSettingsChange()
+    {
+        SettingsStore.Save(_settings);
+        _clipboard.SyncSnippets(_settings);
+        ApplyThemeAndFontTokens();
+        ApplyLocalizedChrome();
+        RepositionIsland();
+        PanelWidgets.BuildCalendar(GetAccentBrush(), _loc);
+        PanelWidgets.SetNoteText(_settings.NoteText);
+        PanelWeb.Bind(_settings, _loc, () => SettingsStore.Save(_settings));
+        PanelLauncher.BindSlots(_settings, _loc, () => SettingsStore.Save(_settings));
+        PanelShelf.Refresh(_shelf.Items, _loc);
+        PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+        PanelNotifications.Refresh(_notifications.Items, _loc);
+        PanelDeck.UpdateState(_deck.IsRunning, _deck.EndpointUrl, _settings.NotifyPort, bindFailed: false, _loc);
+        _downloads.IsEnabled = _settings.WatchDownloads;
+        if (!_settings.PrivacyIndicator) PrivacyDot.Visibility = Visibility.Collapsed;
+        SyncCompanionWindows();
+        _ = SyncObsConnectionAsync();
+        _ = SyncChatConnectionAsync();
+    }
+
+    private ScreenBounds GetCurrentScreenBounds()
+    {
+        try
+        {
+            var pt = new System.Drawing.Point((int)Math.Round(Left + Width / 2.0), (int)Math.Round(Top + 10));
+            var screen = System.Windows.Forms.Screen.FromPoint(pt);
+            var b = screen.Bounds;
+            return new ScreenBounds(b.Left, b.Top, b.Width, b.Height);
+        }
+        catch
+        {
+            var b = System.Windows.Forms.Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
+            return new ScreenBounds(b.Left, b.Top, b.Width, b.Height);
+        }
+    }
+
+    private void ToggleFocusTimer()
+    {
+        if (!_focusRunning && _focusRemainingSeconds <= 0)
+        {
+            _focusRemainingSeconds = Math.Max(1, _settings.FocusMinutes) * 60;
+        }
+        _focusRunning = !_focusRunning;
+        PanelWidgets.UpdateTimer(_focusRemainingSeconds, _settings.FocusMinutes, _settings.BreakMinutes, _focusRunning);
+        _ = RefreshControlsAsync();
+    }
+
+    private void CaptureScreenshot()
+    {
+        var bounds = System.Windows.Forms.Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
+        using var bmp = new Bitmap(bounds.Width, bounds.Height);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.CopyFromScreen(bounds.Location, System.Drawing.Point.Empty, bounds.Size);
+        }
+        var dir = Path.Combine(SettingsStore.AppDataDirectory, "captures");
+        Directory.CreateDirectory(dir);
+        var path = Path.Combine(dir, $"Screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+        bmp.Save(path, ImageFormat.Png);
+        if (_settings.CapturesToShelf)
+        {
+            _shelf.AddPaths([path]);
+            PanelShelf.Refresh(_shelf.Items, _loc);
+            OpenPanel(CardPanel.Shelf);
+        }
+    }
+
+    private void ToggleDeck()
+    {
+        bool bindFailed = false;
+        if (_deck.IsRunning) _deck.Stop();
+        else if (!_deck.Start(_settings.NotifyPort)) bindFailed = true;
+
+        PanelDeck.UpdateState(_deck.IsRunning, _deck.EndpointUrl, _settings.NotifyPort, bindFailed, _loc);
+    }
+
+    private bool IsTopCenterCoveredByForegroundWindow()
+    {
+        try
+        {
+            var fg = GetForegroundWindow();
+            if (fg == IntPtr.Zero || fg == _hwnd) return false;
+            if (!GetWindowRect(fg, out var r)) return false;
+            var b = GetCurrentScreenBounds();
+            double midX = b.Left + b.Width / 2.0;
+            return r.Top <= b.Top + 16 && r.Left < midX && r.Right > midX && (r.Right - r.Left) > 700;
+        }
+        catch { return false; }
+    }
+
+    private void AnimateVisualizerFrame()
+    {
+        _vizPhase++;
+        var accent = GetAccentBrush();
+        for (int i = 0; i < _vizBars.Length; i++)
+        {
+            double wave = 0.5 + 0.5 * Math.Sin((_vizPhase * 0.65) + i * 1.15);
+            _vizBars[i].Height = 3.0 + wave * 11.0;
+            _vizBars[i].Background = accent;
+        }
+    }
+
+    private static Color ExtractDominantColor(byte[] imgBytes)
+    {
+        try
+        {
+            using var ms = new MemoryStream(imgBytes);
+            using var bmp = new Bitmap(ms);
+            long r = 0, g = 0, b = 0, count = 0;
+            int stepX = Math.Max(1, bmp.Width / 8);
+            int stepY = Math.Max(1, bmp.Height / 8);
+            for (int y = 0; y < bmp.Height; y += stepY)
+            {
+                for (int x = 0; x < bmp.Width; x += stepX)
+                {
+                    var px = bmp.GetPixel(x, y);
+                    if (px.R + px.G + px.B > 60)
+                    {
+                        r += px.R; g += px.G; b += px.B; count++;
+                    }
+                }
+            }
+            if (count > 0)
+            {
+                byte rr = (byte)Math.Clamp((int)(r / count) + 40, 80, 245);
+                byte gg = (byte)Math.Clamp((int)(g / count) + 35, 80, 245);
+                byte bb = (byte)Math.Clamp((int)(b / count) + 25, 70, 235);
+                return Color.FromRgb(rr, gg, bb);
+            }
+        }
+        catch { }
+        return Color.FromRgb(34, 197, 94);
+    }
+
+    private static BitmapImage? LoadBitmap(byte[] bytes)
+    {
+        try
+        {
+            var img = new BitmapImage();
+            using var ms = new MemoryStream(bytes);
+            img.BeginInit();
+            img.CacheOption = BitmapCacheOption.OnLoad;
+            img.StreamSource = ms;
+            img.EndInit();
+            img.Freeze();
+            return img;
+        }
+        catch { return null; }
+    }
+
+    private static string FormatTimer(int totalSeconds) => $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";
+
+    private string FormatRate(double bytesPerSec)
+    {
+        if (_settings.NetworkInBits)
+        {
+            double bits = bytesPerSec * 8;
+            return bits switch
+            {
+                < 1000 => $"{bits:F0} b/s",
+                < 1_000_000 => $"{bits / 1000.0:F1} Kb/s",
+                _ => $"{bits / 1_000_000.0:F1} Mb/s"
+            };
+        }
+        return bytesPerSec switch
+        {
+            < 1024 => $"{bytesPerSec:F0} B/s",
+            < 1024 * 1024 => $"{bytesPerSec / 1024.0:F1} KB/s",
+            _ => $"{bytesPerSec / (1024.0 * 1024.0):F1} MB/s"
+        };
+    }
+
+    private void Island_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _hoverCloseTimer.Stop();
+        if (!_isExpanded) _hoverOpenTimer.Start();
+    }
+
+    private void Island_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        _hoverOpenTimer.Stop();
+        if (_isExpanded) _hoverCloseTimer.Start();
+    }
+
+    private void CompactView_Click(object sender, MouseButtonEventArgs e) => SetExpanded(true);
+    private void CloseDrawer_Click(object sender, MouseButtonEventArgs e) => SetExpanded(false);
+
+    private void Island_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (!_isExpanded)
+        {
+            int step = e.Delta > 0 ? 4 : -4;
+            int current = _lastObservedVolume ?? 50;
+            int next = Math.Clamp(current + step, 0, 100);
+            _controls.SetVolumePercent(next);
+            _lastObservedVolume = next;
+            if (_settings.ShowVolumeHud)
+            {
+                ShowHud(HudKind.Volume, _loc.T("Volume"), $"{next}%");
+            }
+            e.Handled = true;
+            return;
+        }
+
+        var pos = e.GetPosition(IslandShell);
+        if (pos.Y <= 48)
+        {
+            StepVisibleTab(e.Delta > 0 ? -1 : 1);
+            e.Handled = true;
+        }
+    }
+
+    private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (!_isExpanded) return;
+
+        if (e.Key == Key.Escape)
+        {
+            SetExpanded(false);
+            e.Handled = true;
+            return;
+        }
+
+        if (Keyboard.FocusedElement is System.Windows.Controls.TextBox) return;
+
+        if (e.Key == Key.Left)
+        {
+            StepVisibleTab(-1);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Right)
+        {
+            StepVisibleTab(1);
+            e.Handled = true;
+        }
+    }
+
+    private void StepVisibleTab(int delta)
+    {
+        var visible = new List<CardPanel>();
+        if (TabBtnMedia.Visibility == Visibility.Visible) visible.Add(CardPanel.Media);
+        if (TabBtnWeb.Visibility == Visibility.Visible) visible.Add(CardPanel.Web);
+        if (TabBtnNotifications.Visibility == Visibility.Visible) visible.Add(CardPanel.Notifications);
+        if (TabBtnAgents.Visibility == Visibility.Visible) visible.Add(CardPanel.Agents);
+        if (TabBtnShelf.Visibility == Visibility.Visible) visible.Add(CardPanel.Shelf);
+        if (TabBtnClipboard.Visibility == Visibility.Visible) visible.Add(CardPanel.Clipboard);
+        if (TabBtnWidgets.Visibility == Visibility.Visible) visible.Add(CardPanel.Widgets);
+        if (TabBtnControls.Visibility == Visibility.Visible) visible.Add(CardPanel.Controls);
+        if (TabBtnLauncher.Visibility == Visibility.Visible) visible.Add(CardPanel.Launcher);
+        if (TabBtnDeck.Visibility == Visibility.Visible) visible.Add(CardPanel.Deck);
+        if (TabBtnCall.Visibility == Visibility.Visible) visible.Add(CardPanel.Call);
+        if (TabBtnChat.Visibility == Visibility.Visible) visible.Add(CardPanel.Chat);
+        if (visible.Count == 0) return;
+
+        int idx = visible.IndexOf(_activePanel);
+        int nextIdx = idx < 0 ? 0 : (idx + delta + visible.Count) % visible.Count;
+        OpenPanel(visible[nextIdx], expandIfCollapsed: false);
+    }
+
+    private void OnDownloadCompleted(string fullPath, string fileName)
+    {
+        if (!_settings.WatchDownloads) return;
+
+        if (_settings.DownloadsToShelf && File.Exists(fullPath))
+        {
+            _shelf.AddPaths([fullPath]);
+            PanelShelf.Refresh(_shelf.Items, _loc);
+        }
+
+        _notifications.AddNotice("Downloads", fileName, _loc.T("Saved"));
+        PanelNotifications.Refresh(_notifications.Items, _loc);
+        ShowHud(HudKind.DownloadDone, fileName, _loc.T("Saved"));
+    }
+
+    private void RunCleanRam()
+    {
+        var result = MemoryTrimmer.TrimNow();
+        ShowHud(HudKind.Notification, _loc.T("Clean RAM"), $"{result.FreedMb:F1} MB");
+    }
+
+    private async Task RunClipboardOcrAsync(ClipboardItem item)
+    {
+        if (!item.IsImage || string.IsNullOrWhiteSpace(item.ImagePath) || !File.Exists(item.ImagePath))
+        {
+            return;
+        }
+
+        byte[] bytes = await File.ReadAllBytesAsync(item.ImagePath);
+        string? text = await OcrService.RecognizeTextAsync(bytes);
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            ShowHud(HudKind.Copied, "OCR", _loc.T("Nothing yet"));
+            return;
+        }
+
+        try
+        {
+            System.Windows.Clipboard.SetText(text);
+            if (_clipboard.AddText(text, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+            {
+                PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+            }
+            ShowHud(HudKind.Copied, "OCR", $"{text.Length} chars");
+        }
+        catch { }
+    }
+
+    private void Tab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Controls.Button btn && btn.Tag is string tab)
+        {
+            OpenPanel(ParsePanel(tab));
+        }
+    }
+
+    public void OpenSettingsWindow(string? initialCategory = null)
+    {
+        if (_settingsWindow is { IsVisible: true })
+        {
+            if (!string.IsNullOrWhiteSpace(initialCategory))
+            {
+                _settingsWindow.SelectCategory(initialCategory);
+            }
+            _settingsWindow.Activate();
+            return;
+        }
+        _settingsWindow = new SettingsWindow(
+            _settings,
+            _loc,
+            ApplyExternalSettingsChange,
+            onConnectObs: ConnectObsAndReportAsync,
+            onStartupToggle: enabled =>
+            {
+                _startup.SetEnabled(enabled);
+                _settings.RunAtStartup = _startup.IsEnabled();
+            },
+            initialCategory: initialCategory);
+        _settingsWindow.Show();
+    }
+
+    private void OpenSettings_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();
+
+    private void Island_DragEnter(object sender, System.Windows.DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(System.Windows.DataFormats.FileDrop))
+        {
+            e.Effects = System.Windows.DragDropEffects.Copy;
+            SetExpanded(true);
+            OpenPanel(CardPanel.Shelf);
+        }
+    }
+
+    private void Island_Drop(object sender, System.Windows.DragEventArgs e)
+    {
+        if (e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] files)
+        {
+            _shelf.AddPaths(files);
+            PanelShelf.Refresh(_shelf.Items, _loc);
+            OpenPanel(CardPanel.Shelf);
+        }
+    }
+
+    private async void HandleDeckCommand(string cmd)
+    {
+        switch (cmd.ToLowerInvariant())
+        {
+            case "prev": await _media.PreviousTrackAsync(); break;
+            case "playpause": await _media.TogglePlayPauseAsync(); break;
+            case "next": await _media.NextTrackAsync(); break;
+            case "mute": _controls.ToggleSpeakerMute(); break;
+            case "voldown": keybd_event(0xAE, 0, 0, UIntPtr.Zero); keybd_event(0xAE, 0, 2, UIntPtr.Zero); break;
+            case "volup": keybd_event(0xAF, 0, 0, UIntPtr.Zero); keybd_event(0xAF, 0, 2, UIntPtr.Zero); break;
+            case "lock": LockWorkStation(); break;
+        }
+    }
+}

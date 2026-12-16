@@ -1,0 +1,22 @@
+# Feature Parity Matrix — Final Audit
+
+| Feature | Original (0.5.141.0) | Reconstructed Free Edition | Visual Match (550×290 Crop) | Functional Status |
+|---|---|---|---|---|
+| **Dynamic Island Shell** | `SkiaSharp` + `Vortice` DComp | WPF layered topmost `WS_EX_NOACTIVATE` (`0x08080088`), `Island` & `Notch` shapes, `CornerRoundness`, `Size`/`OpenSize` scaling, `IdleShows` (`empty`/`clock`/`stats`/`battery`/`weather`), 17 `HudKind` toasts, `SlimWhenCovered`, `HideInFullscreen`, `Ctrl+Alt+N`, localized tray menu | Verified (`01_compact.png`, `03_card_open.png`) | **Complete** |
+| **Music / Media** | SMTC + LRCLIB + scrub + mute | GSMTC metadata, timeline drift & `SeekAsync` dot-bar scrub, `MusicMuteToggled`, `LyricsService` (LRCLIB synced/plain), album palette toggle, volume slider | **86.7%** (`04_music.png`, live track diff) | **Complete** |
+| **File Shelf** | Drag-drop + open/remove + phone | Drag-drop persistence, `ShelfService.Remove`, Open File / Open Folder (`explorer /select`), Send to phone (`Deck`), Clear | **93.8%** (`08_files.png`) | **Complete** |
+| **Clipboard** | History + pin + snippets + layout | `WM_CLIPBOARDUPDATE` text/PNG/file capture, 7 filters (`All`, `Text`, `Images`, `Links`, `Files`, `Pinned`, `Snippets`), `TogglePin`, `Remove`, `SyncSnippets`, Cards/List layout toggle | **91.7%** (`09_clipboard.png`) | **Complete** |
+| **Widgets** | 2×2 Bento + clock + notes | Calendar week strip, Focus timer (`25+5`), Open-Meteo weather + clock/countdown, inline Quick Note (`NoteSaved`), CPU/GPU/RAM sparklines & net Rx/Tx, center Notifications bell | **93.1%** (`10_widgets.png`) | **Complete** |
+| **Controls** | Sliders + quick tiles + power | CoreAudio Volume/Mute, `IPolicyConfig` output device switcher (`SetDefaultOutputDevice`), DDC/CI Brightness, WinRT Wi-Fi/BT toggles, `powrprof.dll` power modes + inline `ControlListOverlay` | **85.2%** (`11_controls.png`) | **Complete** |
+| **Apps / Capture** | Capture pills + 6 launcher slots | `Screenshot`, `Snip`, `Record` pills + 6 persistent `.exe`/`.lnk` launcher slots | **96.6%** (`12_apps.png`) | **Complete** |
+| **Calls** | Mic mute + device combos + camera | CoreAudio Mic Mute, Output/Input audio endpoint combos, speaker Test, camera launch | **93.1%** (`14_calls.png`) | **Complete** |
+| **Phone Companion (Deck)** | Local remote server | Standalone `HttpListener` server on `NotifyPort` (`47823`) serving mobile remote HTML UI, zero Store/Guard gate | **92.8%** (`13_deck.png`) | **Complete** |
+| **Web Drawer** | WebView2 quick pins | Quick pins (`YT Music`, `YouTube`, `Spotify`) + `+ Add a site`, opens in system browser (no embedded WebView2) | **95.6%** (`05_web.png`) | **Partial** (browser launch) |
+| **Notifications** | `UserNotificationListener` + local | Notice feed + empty state + Clear (`UserNotificationListener` requires MSIX identity) | **98.1%** (`06_notifications.png`) | **Partial** (unpackaged scope) |
+| **AI Agents** | Live agent process monitor | `AgentMonitorService` monitoring active Antigravity, Claude Code, Codex, Cursor, Copilot processes | **95.6%** (`07_agents.png`) | **Complete** |
+| **Twitch / YouTube Chat** | `CardPanel.Chat` live IRC drawer | `TwitchChatService` (`irc.chat.twitch.tv:6667` `justinfan`) + `ChatPanelView` (shown when `ChatEnabled = true`) | N/A (disabled by default) | **Complete** (Twitch IRC) |
+| **Custom Taskbar** | `ManagedShell` taskbar | `CustomTaskbarWindow` (`WS_EX_TOOLWINDOW \| WS_EX_NOACTIVATE`, bottom dock, AutoHide, `WindowEnumeratorService` window buttons, media/timer/clock) | Verified in build/source | **Complete** (standalone WPF) |
+| **Live Wallpaper** | `MediaFoundation` + HLSL `.ps` | `LiveWallpaperWindow` (Progman `0x052C` `WorkerW` parenting + `HWND_BOTTOM` fallback, video playback/volume/dim) | Verified in build/source | **Complete** (WPF `MediaElement`) |
+| **OBS Integration** | OBS WebSocket v5 | `ObsWebSocketService` (`ws://127.0.0.1:{port}` v5 Hello/Identify/Record control + tray status) | Verified offline in `QaRunner` | **Complete** |
+| **FPS Game Strip** | Fullscreen overlay strip | `GamerStripWindow` (`WS_EX_TRANSPARENT \| WS_EX_NOACTIVATE \| WS_EX_TOOLWINDOW \| WS_EX_TOPMOST`, configurable position/opacity/metrics) | Verified in build/source | **Complete** |
+| **Settings Window** | 15 categories + Store/License | All 15 categories (`General`..`About`) visible at `980×680`, live search, 21 languages, 9 fonts, persistent `NotchSettings`, zero Store/Guard gates | Verified (`15_settings_window.png`) | **Complete** |
