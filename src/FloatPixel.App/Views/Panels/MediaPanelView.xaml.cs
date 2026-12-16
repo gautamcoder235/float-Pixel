@@ -42,14 +42,17 @@ public partial class MediaPanelView : UserControl
         var inactiveBrush = (Brush)System.Windows.Application.Current.FindResource("TrackInactiveBrush");
         for (int i = 0; i < 48; i++)
         {
+            var scale = new ScaleTransform(1.0, 0.5);
             var dot = new Border
             {
                 Width = 3,
-                Height = 5,
-                CornerRadius = new CornerRadius(2),
+                Height = 10,
+                CornerRadius = new CornerRadius(1.5),
                 Background = inactiveBrush,
                 VerticalAlignment = VerticalAlignment.Center,
-                HorizontalAlignment = System.Windows.HorizontalAlignment.Center
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+                RenderTransform = scale
             };
             _dots.Add(dot);
             MusicDotsBar.Children.Add(dot);
@@ -195,17 +198,15 @@ public partial class MediaPanelView : UserControl
 
         for (int i = 0; i < _dots.Count; i++)
         {
-            if (i == activeCount - 1 && activeCount > 0)
+            bool isHead = i == activeCount - 1 && activeCount > 0;
+            _dots[i].Background = isHead ? headBrush : (i < activeCount ? activeBrush : inactiveBrush);
+            if (_dots[i].RenderTransform is ScaleTransform st)
             {
-                _dots[i].Background = headBrush;
-                _dots[i].Width = 3;
-                _dots[i].Height = 10;
-            }
-            else
-            {
-                _dots[i].Background = i < activeCount ? activeBrush : inactiveBrush;
-                _dots[i].Width = 3;
-                _dots[i].Height = 5;
+                double targetScaleY = isHead ? 1.0 : 0.5;
+                if (Math.Abs(st.ScaleY - targetScaleY) > 0.01)
+                {
+                    st.ScaleY = targetScaleY;
+                }
             }
         }
     }

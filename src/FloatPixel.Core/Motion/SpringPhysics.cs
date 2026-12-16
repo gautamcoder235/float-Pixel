@@ -33,11 +33,15 @@ public readonly record struct SpringSpec(double Stiffness, double Damping)
 /// </summary>
 public static class SpringPresets
 {
-    public static readonly SpringSpec ExpandArrival = new(245.0, 27.6);
-    public static readonly SpringSpec CollapseDeparture = new(340.0, 37.5);
-    public static readonly SpringSpec CompactResize = new(215.0, 29.0);
-    public static readonly SpringSpec Fade = new(320.0, 35.8);
-    public static readonly SpringSpec PanelSwitch = new(540.0, 46.5);
+    public static readonly SpringSpec ExpandArrival = new(275.0, 27.8);
+    public static readonly SpringSpec CollapseDeparture = new(370.0, 38.5);
+    public static readonly SpringSpec CompactResize = new(245.0, 30.0);
+    public static readonly SpringSpec HudMorph = new(330.0, 32.5);
+    public static readonly SpringSpec HoverBreath = new(380.0, 26.5);
+    public static readonly SpringSpec OpacityGlide = new(280.0, 33.5);
+    public static readonly SpringSpec Fade = new(340.0, 36.8);
+    public static readonly SpringSpec PanelSwitch = new(520.0, 42.0);
+    public static readonly SpringSpec TabIndicator = new(460.0, 35.5);
 }
 
 /// <summary>
@@ -64,10 +68,10 @@ public sealed class SpringChannel
         Velocity = 0;
     }
 
-    public bool IsSettled(double positionTolerance = 0.35, double velocityTolerance = 0.8) =>
+    public bool IsSettled(double positionTolerance = 0.12, double velocityTolerance = 0.25) =>
         Math.Abs(Target - Value) <= positionTolerance && Math.Abs(Velocity) <= velocityTolerance;
 
-    public double Step(double dtSeconds, SpringSpec spec)
+    public double Step(double dtSeconds, SpringSpec spec, double positionTolerance = 0.12, double velocityTolerance = 0.25)
     {
         double clampedDt = Math.Clamp(dtSeconds, 0.0, 0.05);
         int steps = Math.Max(1, (int)Math.Ceiling(clampedDt / SubstepSeconds));
@@ -82,7 +86,7 @@ public sealed class SpringChannel
             Value += Velocity * h;
         }
 
-        if (IsSettled())
+        if (IsSettled(positionTolerance, velocityTolerance))
         {
             Value = Target;
             Velocity = 0;

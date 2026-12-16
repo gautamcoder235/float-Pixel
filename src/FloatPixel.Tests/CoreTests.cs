@@ -36,6 +36,22 @@ public class CoreTests
         spring.Target = 216;
         var depart = SpringSpec.Scaled(SpringPresets.CollapseDeparture, "balanced", "fast");
         Assert.True(depart.Stiffness > arrive.Stiffness);
+
+        // Mid-flight interruptibility preserves velocity smoothly without snapping
+        spring.Snap(216);
+        spring.Target = 544;
+        for (int i = 0; i < 6; i++) spring.Step(1.0 / 120.0, arrive);
+        double midPos = spring.Value;
+        double midVel = spring.Velocity;
+        Assert.InRange(midPos, 217, 543);
+        Assert.True(midVel > 0);
+        spring.Target = 216;
+        spring.Step(1.0 / 120.0, depart);
+        Assert.True(spring.Value > midPos);           // continues forward briefly due to momentum
+        Assert.InRange(spring.Velocity, 0, midVel);   // decelerates smoothly without velocity snap
+        for (int i = 0; i < 120; i++) spring.Step(1.0 / 60.0, depart);
+        Assert.True(spring.IsSettled());
+        Assert.Equal(216, spring.Value, precision: 1);
     }
 
     [Fact]

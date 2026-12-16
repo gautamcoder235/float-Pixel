@@ -21,23 +21,33 @@
         DragEnter="Island_DragEnter"
         Drop="Island_Drop">
 
-    <Border x:Name="IslandShell"
-            Background="{StaticResource IslandSurfaceBrush}"
-            BorderBrush="{StaticResource IslandBorderBrush}"
-            BorderThickness="1"
-            CornerRadius="{StaticResource RadiusCompact}"
-            Padding="12,4"
-            Width="216"
-            Height="36"
-            ClipToBounds="True"
+    <Border x:Name="HaloOuter"
+            Background="#10000000"
+            CornerRadius="26"
+            Padding="4"
             HorizontalAlignment="Center"
             VerticalAlignment="Top"
-            SnapsToDevicePixels="True"
-            Effect="{StaticResource IslandDropShadow}">
-
-        <Border.LayoutTransform>
+            RenderTransformOrigin="0.5,0">
+        <Border.RenderTransform>
             <ScaleTransform x:Name="IslandScaleTransform" ScaleX="1" ScaleY="1"/>
-        </Border.LayoutTransform>
+        </Border.RenderTransform>
+        <Border x:Name="HaloInner"
+                Background="#26000000"
+                CornerRadius="22"
+                Padding="3">
+            <Border x:Name="IslandShell"
+                    Background="{StaticResource IslandSurfaceBrush}"
+                    BorderBrush="{StaticResource IslandBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="{StaticResource RadiusCompact}"
+                    Padding="12,4"
+                    Width="216"
+                    Height="36"
+                    ClipToBounds="True"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    SnapsToDevicePixels="False"
+                    UseLayoutRounding="False">
         <Grid>
             <!-- SLIM STRIP WHEN COVERED (IslandMode.Slim) -->
             <Border x:Name="SlimStripView"
@@ -89,13 +99,23 @@
                            TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center"/>
 
-                <!-- Live 5-bar Pixel Visualizer (active while music plays) -->
+                <!-- Live 5-bar Pixel Visualizer (GPU ScaleY, zero layout invalidation) -->
                 <StackPanel x:Name="CompactVisualizer" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0" Visibility="Collapsed" Height="14">
-                    <Border x:Name="VizBar0" Width="2.5" Height="5" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
-                    <Border x:Name="VizBar1" Width="2.5" Height="11" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
-                    <Border x:Name="VizBar2" Width="2.5" Height="8" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
-                    <Border x:Name="VizBar3" Width="2.5" Height="13" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center"/>
-                    <Border x:Name="VizBar4" Width="2.5" Height="6" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" VerticalAlignment="Center"/>
+                    <Border x:Name="VizBar0" Width="2.5" Height="14" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform><ScaleTransform x:Name="VizScale0" ScaleY="0.35"/></Border.RenderTransform>
+                    </Border>
+                    <Border x:Name="VizBar1" Width="2.5" Height="14" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform><ScaleTransform x:Name="VizScale1" ScaleY="0.75"/></Border.RenderTransform>
+                    </Border>
+                    <Border x:Name="VizBar2" Width="2.5" Height="14" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform><ScaleTransform x:Name="VizScale2" ScaleY="0.55"/></Border.RenderTransform>
+                    </Border>
+                    <Border x:Name="VizBar3" Width="2.5" Height="14" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" Margin="0,0,2,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform><ScaleTransform x:Name="VizScale3" ScaleY="0.90"/></Border.RenderTransform>
+                    </Border>
+                    <Border x:Name="VizBar4" Width="2.5" Height="14" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                        <Border.RenderTransform><ScaleTransform x:Name="VizScale4" ScaleY="0.45"/></Border.RenderTransform>
+                    </Border>
                 </StackPanel>
 
                 <!-- Live Privacy Sensor Dot (green camera / amber microphone) -->
@@ -116,10 +136,10 @@
                            VerticalAlignment="Center"/>
             </Grid>
 
-            <!-- EXPANDED CARD VIEW (IslandMode.Expanded — 544x278 matching original proportions) -->
-            <StackPanel x:Name="ExpandedView" Visibility="Collapsed" Width="516" Margin="4,4,4,8">
-                <!-- TOP ICON HEADER (11 CardPanel Tabs + Divider + Settings) -->
-                <Grid Height="32" Margin="0,0,0,8">
+            <!-- EXPANDED CARD VIEW (Fixed 516x264 so shell springs clip without child reflow) -->
+            <StackPanel x:Name="ExpandedView" Visibility="Collapsed" Width="516" Height="264" Margin="4,4,4,8" HorizontalAlignment="Center" VerticalAlignment="Top">
+                <!-- TOP ICON HEADER (12 CardPanel Tabs + Divider + Settings + Sliding Active Indicator) -->
+                <Grid x:Name="TabHeaderGrid" Height="32" Margin="0,0,0,8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -127,6 +147,21 @@
 
                     <Ellipse x:Name="CollapseDotBtn" Width="10" Height="10" Fill="{StaticResource DangerDotBrush}" Cursor="Hand" Margin="2,0,16,4"
                              VerticalAlignment="Center" MouseLeftButtonUp="CloseDrawer_Click"/>
+
+                    <Border x:Name="SlidingTabPill"
+                            Grid.Column="0"
+                            Grid.ColumnSpan="2"
+                            Width="16"
+                            Height="3"
+                            CornerRadius="1.5"
+                            Background="{DynamicResource ActiveAccentBrush}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Bottom"
+                            IsHitTestVisible="False">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="SlidingTabTransform" X="0"/>
+                        </Border.RenderTransform>
+                    </Border>
 
                     <StackPanel x:Name="TabBarPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <StackPanel Margin="1,0">
@@ -233,5 +268,7 @@
                 </Grid>
             </StackPanel>
         </Grid>
+            </Border>
+        </Border>
     </Border>
 </Window>

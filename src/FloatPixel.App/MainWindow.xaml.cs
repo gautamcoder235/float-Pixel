@@ -63,6 +63,14 @@ public partial class MainWindow : Window
     private readonly InputEventService _inputEvents = new();
     private readonly SpringChannel _widthSpring = new(MotionSpec.CompactWidth);
     private readonly SpringChannel _heightSpring = new(MotionSpec.CompactHeight);
+    private readonly SpringChannel _radiusSpring = new(MotionSpec.CompactCornerRadius);
+    private readonly SpringChannel _scaleSpring = new(1.0);
+    private readonly SpringChannel _shellOpacitySpring = new(1.0);
+    private readonly SpringChannel _expandedOpacitySpring = new(0.0);
+    private readonly SpringChannel _hudOpacitySpring = new(0.0);
+    private readonly SpringChannel _tabSlideSpring = new(0.0);
+    private readonly SpringChannel _tabFadeSpring = new(1.0);
+    private readonly SpringChannel _tabDotXSpring = new(0.0);
 
     private static readonly SolidColorBrush CameraPrivacyBrush = CreateFrozenBrush(34, 197, 94);
     private static readonly SolidColorBrush MicPrivacyBrush = CreateFrozenBrush(245, 158, 11);
@@ -75,13 +83,15 @@ public partial class MainWindow : Window
     }
 
     private readonly DispatcherTimer _tickTimer;
-    private readonly DispatcherTimer _vizTimer;
     private readonly DispatcherTimer _hoverOpenTimer;
     private readonly DispatcherTimer _hoverCloseTimer;
     private readonly DispatcherTimer _hudHideTimer;
     private readonly Border[] _vizBars;
+    private readonly ScaleTransform[] _vizScales;
 
-    private int _vizPhase;
+    private double _vizPhaseRad;
+    private bool _showVisualizer;
+    private Brush? _lastVizBrush;
     private bool _isMusicPlaying;
     private int _lastTabIndex;
     private bool _isTickRunning;
@@ -92,9 +102,9 @@ public partial class MainWindow : Window
     private bool _isCollapsing;
     private bool _isSpringActive;
     private bool _springTargetExpanded;
-    private double _springStartW;
-    private double _springTargetW;
-    private DateTimeOffset _lastSpringFrame = DateTimeOffset.UtcNow;
+    private bool _hasSlidingTabInit;
+    private TimeSpan _lastRenderingTime = TimeSpan.MinValue;
+    private long _lastRenderTicks;
     private bool _isExpanded;
     private bool _isSlim;
     private bool _isHudActive;
@@ -238,8 +248,7 @@ public partial class MainWindow : Window
         _tickTimer.Start();
 
         _vizBars = [VizBar0, VizBar1, VizBar2, VizBar3, VizBar4];
-        _vizTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(MotionSpec.VisualizerIntervalMs) };
-        _vizTimer.Tick += (_, _) => AnimateVisualizerFrame();
+        _vizScales = [VizScale0, VizScale1, VizScale2, VizScale3, VizScale4];
 
         _isInitializingUi = false;
         Loaded += async (_, _) =>
@@ -585,7 +594,6 @@ public partial class MainWindow : Window
 
         StopSpringLoop();
         _tickTimer.Stop();
-        _vizTimer.Stop();
         _hoverOpenTimer.Stop();
         _hoverCloseTimer.Stop();
         _hudHideTimer.Stop();
@@ -728,17 +736,51 @@ public partial class MainWindow : Window
 
     private void ApplyShellScaleAndShape(bool expanded, double baseCornerRadius)
     {
-        double pct = expanded ? _settings.OpenSize : _settings.Size;
-        double scale = Math.Clamp(pct, 75, 150) / 100.0;
-        IslandScaleTransform.ScaleX = scale;
-        IslandScaleTransform.ScaleY = scale;
-
+        double targetScale = GetDesiredShellScale(expanded);
         double roundnessFactor = Math.Clamp(_settings.CornerRoundness, 0, 100) / 100.0;
-        double r = baseCornerRadius * roundnessFactor;
+        double targetR = baseCornerRadius * roundnessFactor;
         bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
 
-        IslandShell.CornerRadius = isNotch ? new CornerRadius(0, 0, r, r) : new CornerRadius(r);
+        HaloOuter.RenderTransformOrigin = _settings.Position switch
+        {
+            nameof(IslandPosition.Left) => new System.Windows.Point(0, 0),
+            nameof(IslandPosition.Right) => new System.Windows.Point(1, 0),
+            _ => new System.Windows.Point(0.5, 0)
+        };
+        HaloOuter.Padding = isNotch ? new Thickness(4, 0, 4, 4) : new Thickness(4);
+        HaloInner.Padding = isNotch ? new Thickness(3, 0, 3, 3) : new Thickness(3);
         IslandShell.BorderThickness = isNotch ? new Thickness(1, 0, 1, 1) : new Thickness(1);
+
+        if (_settings.ReduceMotion ?? false)
+        {
+            _scaleSpring.Snap(targetScale);
+            _radiusSpring.Snap(targetR);
+            IslandScaleTransform.ScaleX = targetScale;
+            IslandScaleTransform.ScaleY = targetScale;
+            ApplyShellCornerRadii(targetR, isNotch);
+        }
+        else
+        {
+            _scaleSpring.Target = targetScale;
+            _radiusSpring.Target = targetR;
+            EnsureRenderLoop();
+        }
+    }
+
+    private double GetDesiredShellScale(bool expanded)
+    {
+        double pct = expanded ? _settings.OpenSize : _settings.Size;
+        double baseScale = Math.Clamp(pct, 75, 150) / 100.0;
+        bool hoverBreath = !expanded && !_isHudActive && IsMouseOver && !(_settings.ReduceMotion ?? false);
+        return hoverBreath ? baseScale * 1.028 : baseScale;
+    }
+
+    private void ApplyShellCornerRadii(double r, bool isNotch)
+    {
+        double clampedR = Math.Max(0, r);
+        IslandShell.CornerRadius = isNotch ? new CornerRadius(0, 0, clampedR, clampedR) : new CornerRadius(clampedR);
+        HaloInner.CornerRadius = isNotch ? new CornerRadius(0, 0, clampedR + 3, clampedR + 3) : new CornerRadius(clampedR + 3);
+        HaloOuter.CornerRadius = isNotch ? new CornerRadius(0, 0, clampedR + 6, clampedR + 6) : new CornerRadius(clampedR + 6);
     }
 
     public void ShowHud(HudKind kind, string label, string value)
@@ -768,14 +810,39 @@ public partial class MainWindow : Window
         HudLabelText.Text = label;
         HudValueText.Text = value;
 
+        bool firstEnterHud = !_isHudActive;
         _isHudActive = true;
-        IslandShell.Opacity = 1.0;
+        _isCollapsing = false;
         SlimStripView.Visibility = Visibility.Collapsed;
         CompactView.Visibility = Visibility.Collapsed;
         HudView.Visibility = Visibility.Visible;
         ApplyShellScaleAndShape(expanded: false, baseCornerRadius: MotionSpec.CompactCornerRadius);
-        IslandShell.Width = MotionSpec.HudWidth;
-        IslandShell.Height = MotionSpec.HudHeight;
+
+        if (_settings.ReduceMotion ?? false)
+        {
+            _widthSpring.Snap(MotionSpec.HudWidth);
+            _heightSpring.Snap(MotionSpec.HudHeight);
+            _hudOpacitySpring.Snap(1.0);
+            _shellOpacitySpring.Snap(1.0);
+            IslandShell.Width = MotionSpec.HudWidth;
+            IslandShell.Height = MotionSpec.HudHeight;
+            HudView.Opacity = 1.0;
+            HaloOuter.Opacity = 1.0;
+        }
+        else
+        {
+            if (firstEnterHud)
+            {
+                _hudOpacitySpring.Snap(0.0);
+                HudView.Opacity = 0.0;
+            }
+            _springTargetExpanded = false;
+            _widthSpring.Target = MotionSpec.HudWidth;
+            _heightSpring.Target = MotionSpec.HudHeight;
+            _hudOpacitySpring.Target = 1.0;
+            _shellOpacitySpring.Target = 1.0;
+            EnsureRenderLoop();
+        }
         _hudHideTimer.Stop();
         _hudHideTimer.Start();
     }
@@ -847,7 +914,7 @@ public partial class MainWindow : Window
         bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
         double gap = (_isSlim || isNotch) ? 0 : Math.Clamp(_settings.TopGapDip, 0, 36);
 
-        IslandShell.HorizontalAlignment = _settings.Position switch
+        HaloOuter.HorizontalAlignment = _settings.Position switch
         {
             nameof(IslandPosition.Left) => System.Windows.HorizontalAlignment.Left,
             nameof(IslandPosition.Right) => System.Windows.HorizontalAlignment.Right,
@@ -891,7 +958,6 @@ public partial class MainWindow : Window
             _isExpanded = true;
             _isSlim = false;
             _isHudActive = false;
-            IslandShell.Opacity = 1.0;
             _hudHideTimer.Stop();
 
             SlimStripView.Visibility = Visibility.Collapsed;
@@ -902,22 +968,34 @@ public partial class MainWindow : Window
             ApplyShellScaleAndShape(expanded: true, baseCornerRadius: MotionSpec.ExpandedCornerRadius);
             IslandShell.Padding = new Thickness(12, 6, 12, 8);
             RepositionIsland();
+            Dispatcher.InvokeAsync(() => UpdateSlidingTabTargetForPanel(_activePanel, snap: true),
+                System.Windows.Threading.DispatcherPriority.Loaded);
 
             if (!reduce)
             {
-                double startW = double.IsNaN(IslandShell.ActualWidth) || IslandShell.ActualWidth < 50 ? MotionSpec.CompactWidth : IslandShell.ActualWidth;
-                double startH = double.IsNaN(IslandShell.ActualHeight) || IslandShell.ActualHeight < 8 ? MotionSpec.CompactHeight : IslandShell.ActualHeight;
-                ExpandedView.Opacity = 0.0;
-                StartSpringMorph(startW, startH, MotionSpec.ExpandedWidth, MotionSpec.ExpandedHeight, expanded: true);
+                if (_expandedOpacitySpring.Value < 0.05)
+                {
+                    ExpandedView.Opacity = 0.0;
+                }
+                _springTargetExpanded = true;
+                _widthSpring.Target = MotionSpec.ExpandedWidth;
+                _heightSpring.Target = MotionSpec.ExpandedHeight;
+                _expandedOpacitySpring.Target = 1.0;
+                _shellOpacitySpring.Target = 1.0;
+                _hudOpacitySpring.Target = 0.0;
+                EnsureRenderLoop();
             }
             else
             {
                 StopSpringLoop();
-                IslandShell.BeginAnimation(WidthProperty, null);
-                IslandShell.BeginAnimation(HeightProperty, null);
+                _widthSpring.Snap(MotionSpec.ExpandedWidth);
+                _heightSpring.Snap(MotionSpec.ExpandedHeight);
+                _expandedOpacitySpring.Snap(1.0);
+                _shellOpacitySpring.Snap(1.0);
                 IslandShell.Width = MotionSpec.ExpandedWidth;
                 IslandShell.Height = MotionSpec.ExpandedHeight;
                 ExpandedView.Opacity = 1.0;
+                HaloOuter.Opacity = 1.0;
             }
             return;
         }
@@ -926,17 +1004,24 @@ public partial class MainWindow : Window
         double targetH = _isSlim ? MotionSpec.SlimHeight : MotionSpec.CompactHeight;
         SetActivationAllowed(false);
 
-        if (_isExpanded && !reduce && !_isCollapsing)
+        if (_isExpanded && !reduce)
         {
             _isCollapsing = true;
             _isExpanded = false;
-            double startW = double.IsNaN(IslandShell.ActualWidth) || IslandShell.ActualWidth < 50 ? MotionSpec.ExpandedWidth : IslandShell.ActualWidth;
-            double startH = double.IsNaN(IslandShell.ActualHeight) || IslandShell.ActualHeight < 8 ? MotionSpec.ExpandedHeight : IslandShell.ActualHeight;
-            StartSpringMorph(startW, startH, targetW, targetH, expanded: false);
+            _springTargetExpanded = false;
+            ApplyShellScaleAndShape(
+                expanded: false,
+                baseCornerRadius: _isSlim ? MotionSpec.SlimCornerRadius : MotionSpec.CompactCornerRadius);
+            _widthSpring.Target = targetW;
+            _heightSpring.Target = targetH;
+            _expandedOpacitySpring.Target = 0.0;
+            _shellOpacitySpring.Target = (_settings.HiddenUntilHover && !IsMouseOver) ? 0.06 : 1.0;
+            EnsureRenderLoop();
             return;
         }
 
         _isExpanded = false;
+        _isCollapsing = false;
         ApplyCollapsedVisualState();
     }
 
@@ -948,52 +1033,46 @@ public partial class MainWindow : Window
         HudView.Visibility = Visibility.Collapsed;
         CompactView.Visibility = !_isSlim ? Visibility.Visible : Visibility.Collapsed;
         ExpandedView.Visibility = Visibility.Collapsed;
-        ExpandedView.Opacity = 1.0;
 
         double targetW = _isSlim ? MotionSpec.SlimWidth : MotionSpec.CompactWidth;
         double targetH = _isSlim ? MotionSpec.SlimHeight : MotionSpec.CompactHeight;
+        double targetOpacity = (_settings.HiddenUntilHover && !IsMouseOver) ? 0.06 : 1.0;
 
         ApplyShellScaleAndShape(
             expanded: false,
             baseCornerRadius: _isSlim ? MotionSpec.SlimCornerRadius : MotionSpec.CompactCornerRadius);
         IslandShell.Padding = _isSlim ? new Thickness(0) : new Thickness(12, 4, 12, 4);
-        IslandShell.Opacity = (_settings.HiddenUntilHover && !IsMouseOver) ? 0.06 : 1.0;
 
         if (!(_settings.ReduceMotion ?? false))
         {
-            double startW = double.IsNaN(IslandShell.ActualWidth) || IslandShell.ActualWidth < 50 ? targetW : IslandShell.ActualWidth;
-            double startH = double.IsNaN(IslandShell.ActualHeight) || IslandShell.ActualHeight < 8 ? targetH : IslandShell.ActualHeight;
-            StartSpringMorph(startW, startH, targetW, targetH, expanded: false);
+            _springTargetExpanded = false;
+            _widthSpring.Target = targetW;
+            _heightSpring.Target = targetH;
+            _shellOpacitySpring.Target = targetOpacity;
+            _hudOpacitySpring.Target = 0.0;
+            _expandedOpacitySpring.Target = 0.0;
+            EnsureRenderLoop();
         }
         else
         {
             StopSpringLoop();
-            IslandShell.BeginAnimation(WidthProperty, null);
-            IslandShell.BeginAnimation(HeightProperty, null);
+            _widthSpring.Snap(targetW);
+            _heightSpring.Snap(targetH);
+            _shellOpacitySpring.Snap(targetOpacity);
             IslandShell.Width = targetW;
             IslandShell.Height = targetH;
+            HaloOuter.Opacity = targetOpacity;
         }
         RepositionIsland();
     }
 
-    private void StartSpringMorph(double startW, double startH, double targetW, double targetH, bool expanded)
+    private void EnsureRenderLoop()
     {
-        IslandShell.BeginAnimation(WidthProperty, null);
-        IslandShell.BeginAnimation(HeightProperty, null);
-        ExpandedView.BeginAnimation(OpacityProperty, null);
-
-        _springTargetExpanded = expanded;
-        _springStartW = startW;
-        _springTargetW = targetW;
-        _widthSpring.Snap(startW);
-        _heightSpring.Snap(startH);
-        _widthSpring.Target = targetW;
-        _heightSpring.Target = targetH;
-        _lastSpringFrame = DateTimeOffset.UtcNow;
-
         if (!_isSpringActive)
         {
             _isSpringActive = true;
+            _lastRenderTicks = Stopwatch.GetTimestamp();
+            _lastRenderingTime = TimeSpan.MinValue;
             CompositionTarget.Rendering += OnSpringRenderFrame;
         }
     }
@@ -1009,68 +1088,135 @@ public partial class MainWindow : Window
 
     private void OnSpringRenderFrame(object? sender, EventArgs e)
     {
-        var now = DateTimeOffset.UtcNow;
-        double dt = (now - _lastSpringFrame).TotalSeconds;
-        _lastSpringFrame = now;
-        if (dt <= 0) dt = 1.0 / 60.0;
+        if (e is RenderingEventArgs rea)
+        {
+            if (rea.RenderingTime == _lastRenderingTime) return;
+            _lastRenderingTime = rea.RenderingTime;
+        }
 
-        var baseline = _springTargetExpanded
+        long nowTicks = Stopwatch.GetTimestamp();
+        double dt = _lastRenderTicks == 0 ? (1.0 / 60.0) : (double)(nowTicks - _lastRenderTicks) / Stopwatch.Frequency;
+        _lastRenderTicks = nowTicks;
+        dt = Math.Clamp(dt, 0.001, 0.05);
+
+        bool reduce = _settings.ReduceMotion ?? false;
+        string? motion = _settings.Motion;
+        string? speed = _settings.AnimationSpeed;
+
+        var shapeBaseline = _springTargetExpanded
             ? SpringPresets.ExpandArrival
-            : (_isCollapsing ? SpringPresets.CollapseDeparture : SpringPresets.CompactResize);
-        var spec = SpringSpec.Scaled(baseline, _settings.Motion, _settings.AnimationSpeed);
+            : (_isCollapsing ? SpringPresets.CollapseDeparture : (_isHudActive ? SpringPresets.HudMorph : SpringPresets.CompactResize));
+        var shapeSpec = SpringSpec.Scaled(shapeBaseline, motion, speed);
 
-        double w = _widthSpring.Step(dt, spec);
-        double h = _heightSpring.Step(dt, spec);
+        bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
 
-        IslandShell.Width = Math.Max(8.0, w);
-        IslandShell.Height = Math.Max(6.0, h);
-
-        // Shape leads, content follows (asymmetric content opacity)
-        double span = Math.Abs(_springTargetW - _springStartW);
-        double progress = span > 1.0 ? Math.Clamp(Math.Abs(w - _springStartW) / span, 0.0, 1.0) : 1.0;
-        if (_springTargetExpanded)
+        if (!_widthSpring.IsSettled() || !_heightSpring.IsSettled() || !_radiusSpring.IsSettled())
         {
-            ExpandedView.Opacity = Math.Clamp((progress - 0.25) / 0.70, 0.0, 1.0);
+            double w = _widthSpring.Step(dt, shapeSpec);
+            double h = _heightSpring.Step(dt, shapeSpec);
+            double r = _radiusSpring.Step(dt, shapeSpec);
+
+            IslandShell.Width = Math.Max(8.0, w);
+            IslandShell.Height = Math.Max(6.0, h);
+            ApplyShellCornerRadii(r, isNotch);
+
+            if (_springTargetExpanded)
+            {
+                double span = Math.Abs(MotionSpec.ExpandedWidth - MotionSpec.CompactWidth);
+                double p = span > 1 ? Math.Clamp((w - MotionSpec.CompactWidth) / span, 0.0, 1.0) : 1.0;
+                double leadFloor = Math.Clamp((p - 0.18) / 0.72, 0.0, 1.0);
+                double expOp = _expandedOpacitySpring.Step(dt, SpringSpec.Scaled(SpringPresets.Fade, motion, speed), 0.01, 0.02);
+                ExpandedView.Opacity = Math.Min(expOp, leadFloor);
+            }
+            else if (_isCollapsing)
+            {
+                double expOp = _expandedOpacitySpring.Step(dt, SpringSpec.Scaled(SpringPresets.CollapseDeparture, motion, speed), 0.01, 0.02);
+                ExpandedView.Opacity = expOp;
+            }
         }
-        else if (_isCollapsing)
+        else
         {
-            ExpandedView.Opacity = Math.Clamp(1.0 - (progress / 0.35), 0.0, 1.0);
-        }
-
-        if (_widthSpring.IsSettled() && _heightSpring.IsSettled())
-        {
-            StopSpringLoop();
-            IslandShell.Width = _widthSpring.Target;
-            IslandShell.Height = _heightSpring.Target;
-
+            if (!_expandedOpacitySpring.IsSettled(0.01, 0.02))
+            {
+                ExpandedView.Opacity = _expandedOpacitySpring.Step(dt, SpringSpec.Scaled(SpringPresets.Fade, motion, speed), 0.01, 0.02);
+            }
             if (_isCollapsing)
             {
                 _isCollapsing = false;
                 if (!_isExpanded) ApplyCollapsedVisualState();
             }
-            else if (_springTargetExpanded)
-            {
-                ExpandedView.Opacity = 1.0;
-            }
+        }
+
+        if (!_scaleSpring.IsSettled(0.001, 0.005))
+        {
+            double sc = _scaleSpring.Step(dt, SpringSpec.Scaled(SpringPresets.HoverBreath, motion, speed), 0.001, 0.005);
+            IslandScaleTransform.ScaleX = sc;
+            IslandScaleTransform.ScaleY = sc;
+        }
+
+        if (!_shellOpacitySpring.IsSettled(0.008, 0.02))
+        {
+            HaloOuter.Opacity = Math.Clamp(_shellOpacitySpring.Step(dt, SpringPresets.OpacityGlide, 0.008, 0.02), 0.0, 1.0);
+        }
+
+        if (!_hudOpacitySpring.IsSettled(0.01, 0.02))
+        {
+            HudView.Opacity = Math.Clamp(_hudOpacitySpring.Step(dt, SpringPresets.Fade, 0.01, 0.02), 0.0, 1.0);
+        }
+
+        if (!_tabSlideSpring.IsSettled(0.15, 0.4) || !_tabFadeSpring.IsSettled(0.01, 0.02))
+        {
+            PanelSlideTransform.X = _tabSlideSpring.Step(dt, SpringSpec.Scaled(SpringPresets.PanelSwitch, motion, speed));
+            PanelContainer.Opacity = Math.Clamp(_tabFadeSpring.Step(dt, SpringPresets.Fade, 0.01, 0.02), 0.0, 1.0);
+        }
+
+        if (!_tabDotXSpring.IsSettled(0.15, 0.4))
+        {
+            SlidingTabTransform.X = _tabDotXSpring.Step(dt, SpringSpec.Scaled(SpringPresets.TabIndicator, motion, speed));
+        }
+
+        if (_showVisualizer && !reduce)
+        {
+            AnimateVisualizerGpuFrame(dt);
+        }
+
+        bool springsSettled =
+            _widthSpring.IsSettled() &&
+            _heightSpring.IsSettled() &&
+            _radiusSpring.IsSettled() &&
+            _scaleSpring.IsSettled(0.001, 0.005) &&
+            _shellOpacitySpring.IsSettled(0.008, 0.02) &&
+            _expandedOpacitySpring.IsSettled(0.01, 0.02) &&
+            _hudOpacitySpring.IsSettled(0.01, 0.02) &&
+            _tabSlideSpring.IsSettled(0.15, 0.4) &&
+            _tabFadeSpring.IsSettled(0.01, 0.02) &&
+            _tabDotXSpring.IsSettled(0.15, 0.4);
+
+        if (springsSettled && (!_showVisualizer || reduce))
+        {
+            IslandShell.Width = _widthSpring.Target;
+            IslandShell.Height = _heightSpring.Target;
+            ApplyShellCornerRadii(_radiusSpring.Target, isNotch);
+            StopSpringLoop();
         }
     }
 
     public void OpenPanel(CardPanel panel, bool expandIfCollapsed = true)
     {
-        var map = new (CardPanel Panel, UIElement View, Border Dot)[]
+        var map = new (CardPanel Panel, UIElement View, System.Windows.Controls.Button TabBtn, Border Dot)[]
         {
-            (CardPanel.Media, PanelMedia, DotMedia),
-            (CardPanel.Web, PanelWeb, DotWeb),
-            (CardPanel.Notifications, PanelNotifications, DotNotifications),
-            (CardPanel.Agents, PanelAgents, DotAgents),
-            (CardPanel.Shelf, PanelShelf, DotShelf),
-            (CardPanel.Clipboard, PanelClipboard, DotClipboard),
-            (CardPanel.Widgets, PanelWidgets, DotWidgets),
-            (CardPanel.Controls, PanelControls, DotControls),
-            (CardPanel.Launcher, PanelLauncher, DotLauncher),
-            (CardPanel.Deck, PanelDeck, DotDeck),
-            (CardPanel.Call, PanelCall, DotCall),
-            (CardPanel.Chat, PanelChat, DotChat)
+            (CardPanel.Media, PanelMedia, TabBtnMedia, DotMedia),
+            (CardPanel.Web, PanelWeb, TabBtnWeb, DotWeb),
+            (CardPanel.Notifications, PanelNotifications, TabBtnNotifications, DotNotifications),
+            (CardPanel.Agents, PanelAgents, TabBtnAgents, DotAgents),
+            (CardPanel.Shelf, PanelShelf, TabBtnShelf, DotShelf),
+            (CardPanel.Clipboard, PanelClipboard, TabBtnClipboard, DotClipboard),
+            (CardPanel.Widgets, PanelWidgets, TabBtnWidgets, DotWidgets),
+            (CardPanel.Controls, PanelControls, TabBtnControls, DotControls),
+            (CardPanel.Launcher, PanelLauncher, TabBtnLauncher, DotLauncher),
+            (CardPanel.Deck, PanelDeck, TabBtnDeck, DotDeck),
+            (CardPanel.Call, PanelCall, TabBtnCall, DotCall),
+            (CardPanel.Chat, PanelChat, TabBtnChat, DotChat)
         };
 
         int nextIdx = Array.FindIndex(map, x => x.Panel == panel);
@@ -1081,29 +1227,85 @@ public partial class MainWindow : Window
         }
 
         int direction = nextIdx >= _lastTabIndex ? 1 : -1;
+        bool tabChanged = nextIdx != _lastTabIndex;
         _lastTabIndex = nextIdx;
         _activePanel = panel;
 
+        System.Windows.Controls.Button activeBtn = map[nextIdx].TabBtn;
         var accent = GetAccentBrush();
+        SlidingTabPill.Background = accent;
         foreach (var entry in map)
         {
             bool match = entry.Panel == panel;
             entry.View.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
-            entry.Dot.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
-            entry.Dot.Background = accent;
+            entry.Dot.Visibility = Visibility.Collapsed;
         }
 
-        if (_isExpanded && !(_settings.ReduceMotion ?? false))
+        UpdateSlidingTabTarget(activeBtn, snap: !_hasSlidingTabInit);
+
+        if (_isExpanded && tabChanged && !(_settings.ReduceMotion ?? false))
         {
-            var ease = (IEasingFunction)System.Windows.Application.Current.FindResource("EaseCubicOut");
-            var d = TimeSpan.FromMilliseconds(MotionSpec.TabSlideDurationMs);
-            PanelSlideTransform.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(direction * MotionSpec.TabSlideOffsetDip, 0.0, d) { EasingFunction = ease });
-            PanelContainer.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1.0, d) { EasingFunction = ease });
+            _tabSlideSpring.Snap(direction * MotionSpec.TabSlideOffsetDip);
+            _tabSlideSpring.Target = 0.0;
+            _tabFadeSpring.Snap(0.45);
+            _tabFadeSpring.Target = 1.0;
+            PanelSlideTransform.X = _tabSlideSpring.Value;
+            PanelContainer.Opacity = _tabFadeSpring.Value;
+            EnsureRenderLoop();
+        }
+        else
+        {
+            _tabSlideSpring.Snap(0.0);
+            _tabFadeSpring.Snap(1.0);
+            PanelSlideTransform.X = 0.0;
+            PanelContainer.Opacity = 1.0;
         }
 
         _settings.LastPanel = panel.ToString();
         if (!_isInitializingUi) SettingsStore.Save(_settings);
         if (expandIfCollapsed && !_isExpanded) SetExpanded(true);
+    }
+
+    private void UpdateSlidingTabTargetForPanel(CardPanel panel, bool snap)
+    {
+        var btn = panel switch
+        {
+            CardPanel.Web => TabBtnWeb,
+            CardPanel.Notifications => TabBtnNotifications,
+            CardPanel.Agents => TabBtnAgents,
+            CardPanel.Shelf => TabBtnShelf,
+            CardPanel.Clipboard => TabBtnClipboard,
+            CardPanel.Widgets => TabBtnWidgets,
+            CardPanel.Controls => TabBtnControls,
+            CardPanel.Launcher => TabBtnLauncher,
+            CardPanel.Deck => TabBtnDeck,
+            CardPanel.Call => TabBtnCall,
+            CardPanel.Chat => TabBtnChat,
+            _ => TabBtnMedia
+        };
+        UpdateSlidingTabTarget(btn, snap);
+    }
+
+    private void UpdateSlidingTabTarget(System.Windows.Controls.Button btn, bool snap)
+    {
+        try
+        {
+            if (TabHeaderGrid.ActualWidth <= 0 || btn.Visibility != Visibility.Visible) return;
+            var pos = btn.TransformToAncestor(TabHeaderGrid).Transform(new System.Windows.Point(btn.ActualWidth / 2.0, 0));
+            double targetX = pos.X - (SlidingTabPill.Width / 2.0);
+            if (snap || !_hasSlidingTabInit || (_settings.ReduceMotion ?? false))
+            {
+                _hasSlidingTabInit = true;
+                _tabDotXSpring.Snap(targetX);
+                SlidingTabTransform.X = targetX;
+            }
+            else
+            {
+                _tabDotXSpring.Target = targetX;
+                EnsureRenderLoop();
+            }
+        }
+        catch { }
     }
 
     private static CardPanel ParsePanel(string? name)
@@ -1130,7 +1332,8 @@ public partial class MainWindow : Window
 
             if (_settings.HiddenUntilHover && !_isExpanded && !_isHudActive && !IsMouseOver)
             {
-                IslandShell.Opacity = 0.06;
+                _shellOpacitySpring.Target = 0.06;
+                EnsureRenderLoop();
             }
 
             var targetBounds = GetCurrentScreenBounds();
@@ -1195,7 +1398,19 @@ public partial class MainWindow : Window
                 }
             }
 
-            var snap = _metrics.Sample();
+            var bgTelemetry = await Task.Run(() =>
+            {
+                var sampled = _metrics.Sample();
+                PrivacySensorState priv = default;
+                if (_settings.PrivacyIndicator) _privacy.Poll(out priv);
+                _downloads.IsEnabled = _settings.WatchDownloads;
+                var dl = _settings.WatchDownloads ? _downloads.Poll() : null;
+                return (sampled, priv, dl);
+            });
+            var snap = bgTelemetry.sampled;
+            var privacyState = bgTelemetry.priv;
+            var activeDownload = bgTelemetry.dl;
+
             var netText = $"D {FormatRate(snap.DownloadBytesPerSec)}    U {FormatRate(snap.UploadBytesPerSec)}";
             PanelWidgets.UpdateMetrics(snap, netText);
             PanelWidgets.UpdateClockAndCountdown(now, _settings.TimeFormat, loc: _loc);
@@ -1234,7 +1449,6 @@ public partial class MainWindow : Window
 
             if (_settings.PrivacyIndicator)
             {
-                _privacy.Poll(out var privacyState);
                 if (privacyState.AnyActive)
                 {
                     PrivacyDot.Fill = privacyState.CameraActive ? CameraPrivacyBrush : MicPrivacyBrush;
@@ -1253,9 +1467,6 @@ public partial class MainWindow : Window
                 PrivacyDot.Visibility = Visibility.Collapsed;
             }
 
-            _downloads.IsEnabled = _settings.WatchDownloads;
-            var activeDownload = _settings.WatchDownloads ? _downloads.Poll() : null;
-
             if (_gamerStrip is { IsVisible: true })
             {
                 double fps = _settings.OverlayFps ? snap.CompositorFps : 0.0;
@@ -1266,10 +1477,9 @@ public partial class MainWindow : Window
             var media = await _media.GetCurrentAsync();
             _lastMedia = media;
             _isMusicPlaying = media.HasSession && media.IsPlaying;
-            bool showViz = _isMusicPlaying && !(_settings.ReduceMotion ?? false) && !string.Equals(_settings.Visualizer, "off", StringComparison.OrdinalIgnoreCase);
-            CompactVisualizer.Visibility = showViz ? Visibility.Visible : Visibility.Collapsed;
-            if (showViz && !_vizTimer.IsEnabled) _vizTimer.Start();
-            else if (!showViz && _vizTimer.IsEnabled) _vizTimer.Stop();
+            _showVisualizer = _isMusicPlaying && !(_settings.ReduceMotion ?? false) && !string.Equals(_settings.Visualizer, "off", StringComparison.OrdinalIgnoreCase);
+            CompactVisualizer.Visibility = _showVisualizer ? Visibility.Visible : Visibility.Collapsed;
+            if (_showVisualizer) EnsureRenderLoop();
 
             if (media.HasSession && !string.IsNullOrWhiteSpace(media.Title))
             {
@@ -1743,6 +1953,11 @@ public partial class MainWindow : Window
         PanelDeck.UpdateState(_deck.IsRunning, _deck.EndpointUrl, _settings.NotifyPort, bindFailed: false, _loc);
         _downloads.IsEnabled = _settings.WatchDownloads;
         if (!_settings.PrivacyIndicator) PrivacyDot.Visibility = Visibility.Collapsed;
+        if (_isExpanded)
+        {
+            Dispatcher.InvokeAsync(() => UpdateSlidingTabTargetForPanel(_activePanel, snap: false),
+                System.Windows.Threading.DispatcherPriority.Loaded);
+        }
         SyncCompanionWindows();
         _ = SyncObsConnectionAsync();
         _ = SyncChatConnectionAsync();
@@ -1820,15 +2035,25 @@ public partial class MainWindow : Window
         catch { return false; }
     }
 
-    private void AnimateVisualizerFrame()
+    private void AnimateVisualizerGpuFrame(double dtSeconds)
     {
-        _vizPhase++;
+        _vizPhaseRad += dtSeconds * 7.8;
+        if (_vizPhaseRad > Math.PI * 200.0) _vizPhaseRad -= Math.PI * 200.0;
+
         var accent = GetAccentBrush();
-        for (int i = 0; i < _vizBars.Length; i++)
+        if (!ReferenceEquals(accent, _lastVizBrush))
         {
-            double wave = 0.5 + 0.5 * Math.Sin((_vizPhase * 0.65) + i * 1.15);
-            _vizBars[i].Height = 3.0 + wave * 11.0;
-            _vizBars[i].Background = accent;
+            _lastVizBrush = accent;
+            for (int i = 0; i < _vizBars.Length; i++)
+            {
+                _vizBars[i].Background = accent;
+            }
+        }
+
+        for (int i = 0; i < _vizScales.Length; i++)
+        {
+            double wave = 0.5 + 0.5 * Math.Sin((_vizPhaseRad * (1.0 + i * 0.17)) + i * 1.15);
+            _vizScales[i].ScaleY = 0.24 + wave * 0.74;
         }
     }
 
@@ -1905,7 +2130,16 @@ public partial class MainWindow : Window
     private void Island_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _hoverCloseTimer.Stop();
-        IslandShell.Opacity = 1.0;
+        if (!(_settings.ReduceMotion ?? false))
+        {
+            _shellOpacitySpring.Target = 1.0;
+            if (!_isExpanded) _scaleSpring.Target = GetDesiredShellScale(expanded: false);
+            EnsureRenderLoop();
+        }
+        else
+        {
+            HaloOuter.Opacity = 1.0;
+        }
         if (!_isExpanded) _hoverOpenTimer.Start();
     }
 
@@ -1913,9 +2147,17 @@ public partial class MainWindow : Window
     {
         _hoverOpenTimer.Stop();
         if (_isExpanded && !IsEditingTextInput()) _hoverCloseTimer.Start();
-        if (_settings.HiddenUntilHover && !_isExpanded && !_isHudActive)
+
+        double targetOp = (_settings.HiddenUntilHover && !_isExpanded && !_isHudActive) ? 0.06 : 1.0;
+        if (!(_settings.ReduceMotion ?? false))
         {
-            IslandShell.Opacity = 0.06;
+            _shellOpacitySpring.Target = targetOp;
+            _scaleSpring.Target = GetDesiredShellScale(expanded: _isExpanded);
+            EnsureRenderLoop();
+        }
+        else
+        {
+            HaloOuter.Opacity = targetOp;
         }
     }
 

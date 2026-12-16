@@ -488,11 +488,11 @@ public partial class CustomTaskbarWindow : Window
         PeekHotzone.Visibility = _autoHide ? Visibility.Visible : Visibility.Collapsed;
         SlimPeekBar.Visibility = (_autoHide && collapsed) ? Visibility.Visible : Visibility.Collapsed;
 
-        var ease = TryFindResource("EaseCubicOut") as IEasingFunction;
-        var duration = TimeSpan.FromMilliseconds(180);
+        var ease = new ExponentialEase { Exponent = 4.5, EasingMode = EasingMode.EaseOut };
+        var duration = TimeSpan.FromMilliseconds(240);
 
         DockTranslate.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(targetY, duration) { EasingFunction = ease });
-        DockShell.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, duration) { EasingFunction = ease });
+        DockShell.BeginAnimation(OpacityProperty, new DoubleAnimation(targetOpacity, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
     }
 
     private void RootHost_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
