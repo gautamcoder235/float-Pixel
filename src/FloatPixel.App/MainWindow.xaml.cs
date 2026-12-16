@@ -68,9 +68,12 @@ public partial class MainWindow : Window
     private readonly SpringChannel _shellOpacitySpring = new(1.0);
     private readonly SpringChannel _expandedOpacitySpring = new(0.0);
     private readonly SpringChannel _hudOpacitySpring = new(0.0);
-    private readonly SpringChannel _tabSlideSpring = new(0.0);
-    private readonly SpringChannel _tabFadeSpring = new(1.0);
+    private readonly SpringChannel _tabProgressSpring = new(1.0);
     private readonly SpringChannel _tabDotXSpring = new(0.0);
+    private readonly Dictionary<UIElement, (TranslateTransform Slide, ScaleTransform Scale)> _panelTransforms = new();
+    private UIElement? _incomingTabView;
+    private UIElement? _outgoingTabView;
+    private int _tabSlideDir = 1;
 
     private static readonly SolidColorBrush CameraPrivacyBrush = CreateFrozenBrush(34, 197, 94);
     private static readonly SolidColorBrush MicPrivacyBrush = CreateFrozenBrush(245, 158, 11);
@@ -1164,15 +1167,25 @@ public partial class MainWindow : Window
             HudView.Opacity = Math.Clamp(_hudOpacitySpring.Step(dt, SpringPresets.Fade, 0.01, 0.02), 0.0, 1.0);
         }
 
-        if (!_tabSlideSpring.IsSettled(0.15, 0.4) || !_tabFadeSpring.IsSettled(0.01, 0.02))
+        if (!_tabProgressSpring.IsSettled(0.006, 0.015))
         {
-            PanelSlideTransform.X = _tabSlideSpring.Step(dt, SpringSpec.Scaled(SpringPresets.PanelSwitch, motion, speed));
-            PanelContainer.Opacity = Math.Clamp(_tabFadeSpring.Step(dt, SpringPresets.Fade, 0.01, 0.02), 0.0, 1.0);
+            double t = Math.Clamp(_tabProgressSpring.Step(dt, SpringSpec.Scaled(SpringPresets.TabProgress, motion, speed), 0.006, 0.015), 0.0, 1.0);
+            ApplyTabTransitionFrame(t);
+
+            if (_tabProgressSpring.IsSettled(0.006, 0.015))
+            {
+                FinishTabTransition();
+            }
         }
 
         if (!_tabDotXSpring.IsSettled(0.15, 0.4))
         {
-            SlidingTabTransform.X = _tabDotXSpring.Step(dt, SpringSpec.Scaled(SpringPresets.TabIndicator, motion, speed));
+            double x = _tabDotXSpring.Step(dt, SpringSpec.Scaled(SpringPresets.TabIndicator, motion, speed));
+            ApplySlidingTabIndicatorPosition(x, _tabDotXSpring.Velocity);
+            if (_tabDotXSpring.IsSettled(0.15, 0.4))
+            {
+                SlidingTabStretch.ScaleX = 1.0;
+            }
         }
 
         if (_showVisualizer && !reduce)
@@ -1188,8 +1201,7 @@ public partial class MainWindow : Window
             _shellOpacitySpring.IsSettled(0.008, 0.02) &&
             _expandedOpacitySpring.IsSettled(0.01, 0.02) &&
             _hudOpacitySpring.IsSettled(0.01, 0.02) &&
-            _tabSlideSpring.IsSettled(0.15, 0.4) &&
-            _tabFadeSpring.IsSettled(0.01, 0.02) &&
+            _tabProgressSpring.IsSettled(0.006, 0.015) &&
             _tabDotXSpring.IsSettled(0.15, 0.4);
 
         if (springsSettled && (!_showVisualizer || reduce))
@@ -1199,6 +1211,81 @@ public partial class MainWindow : Window
             ApplyShellCornerRadii(_radiusSpring.Target, isNotch);
             StopSpringLoop();
         }
+    }
+
+    private (TranslateTransform Slide, ScaleTransform Scale) EnsurePanelTransform(UIElement view)
+    {
+        if (_panelTransforms.TryGetValue(view, out var existing))
+        {
+            return existing;
+        }
+
+        var slide = new TranslateTransform(0, 0);
+        var scale = new ScaleTransform(1, 1);
+        var group = new TransformGroup();
+        group.Children.Add(scale);
+        group.Children.Add(slide);
+        view.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
+        view.RenderTransform = group;
+        var entry = (slide, scale);
+        _panelTransforms[view] = entry;
+        return entry;
+    }
+
+    private void ApplyTabTransitionFrame(double t)
+    {
+        const double travelDip = 44.0;
+        if (_outgoingTabView is not null)
+        {
+            var (outSlide, outScale) = EnsurePanelTransform(_outgoingTabView);
+            outSlide.X = -_tabSlideDir * travelDip * t;
+            double s = 1.0 - 0.03 * t;
+            outScale.ScaleX = s;
+            outScale.ScaleY = s;
+            _outgoingTabView.Opacity = Math.Clamp(1.0 - t * 1.45, 0.0, 1.0);
+        }
+
+        if (_incomingTabView is not null)
+        {
+            var (inSlide, inScale) = EnsurePanelTransform(_incomingTabView);
+            inSlide.X = _tabSlideDir * travelDip * (1.0 - t);
+            double s = 0.97 + 0.03 * t;
+            inScale.ScaleX = s;
+            inScale.ScaleY = s;
+            _incomingTabView.Opacity = Math.Clamp((t - 0.10) / 0.90, 0.0, 1.0);
+        }
+    }
+
+    private void FinishTabTransition()
+    {
+        if (_outgoingTabView is not null && !ReferenceEquals(_outgoingTabView, _incomingTabView))
+        {
+            _outgoingTabView.Visibility = Visibility.Hidden;
+            _outgoingTabView.IsHitTestVisible = false;
+            _outgoingTabView.Opacity = 0.0;
+            var (outSlide, outScale) = EnsurePanelTransform(_outgoingTabView);
+            outSlide.X = 0;
+            outScale.ScaleX = 1.0;
+            outScale.ScaleY = 1.0;
+        }
+        _outgoingTabView = null;
+
+        if (_incomingTabView is not null)
+        {
+            var (inSlide, inScale) = EnsurePanelTransform(_incomingTabView);
+            inSlide.X = 0;
+            inScale.ScaleX = 1.0;
+            inScale.ScaleY = 1.0;
+            _incomingTabView.Opacity = 1.0;
+            _incomingTabView.IsHitTestVisible = true;
+        }
+    }
+
+    private void ApplySlidingTabIndicatorPosition(double x, double velocity = 0.0)
+    {
+        SlidingTabTransform.X = x;
+        SlidingTabHighlightTransform.X = x - (SlidingTabHighlight.Width - SlidingTabPill.Width) / 2.0;
+        SlidingTabStretch.ScaleX = 1.0 + Math.Min(0.65, Math.Abs(velocity) / 900.0);
     }
 
     public void OpenPanel(CardPanel panel, bool expandIfCollapsed = true)
@@ -1226,39 +1313,71 @@ public partial class MainWindow : Window
             panel = CardPanel.Media;
         }
 
+        UIElement? previousView = _lastTabIndex >= 0 && _lastTabIndex < map.Length ? map[_lastTabIndex].View : null;
         int direction = nextIdx >= _lastTabIndex ? 1 : -1;
-        bool tabChanged = nextIdx != _lastTabIndex;
+        bool tabChanged = nextIdx != _lastTabIndex && previousView is not null;
         _lastTabIndex = nextIdx;
         _activePanel = panel;
 
         System.Windows.Controls.Button activeBtn = map[nextIdx].TabBtn;
+        UIElement nextView = map[nextIdx].View;
         var accent = GetAccentBrush();
         SlidingTabPill.Background = accent;
+
         foreach (var entry in map)
         {
-            bool match = entry.Panel == panel;
-            entry.View.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
             entry.Dot.Visibility = Visibility.Collapsed;
+            entry.TabBtn.Opacity = entry.Panel == panel ? 1.0 : 0.58;
+            if (!ReferenceEquals(entry.View, nextView) && !ReferenceEquals(entry.View, previousView))
+            {
+                entry.View.Visibility = Visibility.Hidden;
+                entry.View.IsHitTestVisible = false;
+                entry.View.Opacity = 0.0;
+                if (_panelTransforms.TryGetValue(entry.View, out var tr))
+                {
+                    tr.Slide.X = 0;
+                    tr.Scale.ScaleX = 1.0;
+                    tr.Scale.ScaleY = 1.0;
+                }
+            }
+        }
+
+        if (_outgoingTabView is not null && !ReferenceEquals(_outgoingTabView, previousView) && !ReferenceEquals(_outgoingTabView, nextView))
+        {
+            _outgoingTabView.Visibility = Visibility.Hidden;
+            _outgoingTabView.IsHitTestVisible = false;
+            _outgoingTabView.Opacity = 0.0;
         }
 
         UpdateSlidingTabTarget(activeBtn, snap: !_hasSlidingTabInit);
 
+        nextView.Visibility = Visibility.Visible;
+        nextView.IsHitTestVisible = true;
+        _incomingTabView = nextView;
+
         if (_isExpanded && tabChanged && !(_settings.ReduceMotion ?? false))
         {
-            _tabSlideSpring.Snap(direction * MotionSpec.TabSlideOffsetDip);
-            _tabSlideSpring.Target = 0.0;
-            _tabFadeSpring.Snap(0.45);
-            _tabFadeSpring.Target = 1.0;
-            PanelSlideTransform.X = _tabSlideSpring.Value;
-            PanelContainer.Opacity = _tabFadeSpring.Value;
+            _tabSlideDir = direction;
+            _outgoingTabView = previousView;
+            if (_outgoingTabView is not null)
+            {
+                _outgoingTabView.Visibility = Visibility.Visible;
+                _outgoingTabView.IsHitTestVisible = false;
+            }
+            _tabProgressSpring.Snap(0.0);
+            _tabProgressSpring.Target = 1.0;
+            ApplyTabTransitionFrame(0.0);
+
+            // Subtle capsule breathing impulse when flipping between tabs
+            _widthSpring.Impulse(direction * 16.0);
+            _scaleSpring.Impulse(0.055);
             EnsureRenderLoop();
         }
         else
         {
-            _tabSlideSpring.Snap(0.0);
-            _tabFadeSpring.Snap(1.0);
-            PanelSlideTransform.X = 0.0;
-            PanelContainer.Opacity = 1.0;
+            _outgoingTabView = previousView;
+            _tabProgressSpring.Snap(1.0);
+            FinishTabTransition();
         }
 
         _settings.LastPanel = panel.ToString();
@@ -1297,7 +1416,7 @@ public partial class MainWindow : Window
             {
                 _hasSlidingTabInit = true;
                 _tabDotXSpring.Snap(targetX);
-                SlidingTabTransform.X = targetX;
+                ApplySlidingTabIndicatorPosition(targetX, 0.0);
             }
             else
             {

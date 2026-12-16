@@ -148,6 +148,23 @@
                     <Ellipse x:Name="CollapseDotBtn" Width="10" Height="10" Fill="{StaticResource DangerDotBrush}" Cursor="Hand" Margin="2,0,16,4"
                              VerticalAlignment="Center" MouseLeftButtonUp="CloseDrawer_Click"/>
 
+                    <Border x:Name="SlidingTabHighlight"
+                            Grid.Column="0"
+                            Grid.ColumnSpan="2"
+                            Width="29"
+                            Height="28"
+                            CornerRadius="{StaticResource RadiusTab}"
+                            Background="#1CFFFFFF"
+                            BorderBrush="#22FFFFFF"
+                            BorderThickness="1"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            IsHitTestVisible="False">
+                        <Border.RenderTransform>
+                            <TranslateTransform x:Name="SlidingTabHighlightTransform" X="0"/>
+                        </Border.RenderTransform>
+                    </Border>
+
                     <Border x:Name="SlidingTabPill"
                             Grid.Column="0"
                             Grid.ColumnSpan="2"
@@ -157,9 +174,13 @@
                             Background="{DynamicResource ActiveAccentBrush}"
                             HorizontalAlignment="Left"
                             VerticalAlignment="Bottom"
+                            RenderTransformOrigin="0.5,0.5"
                             IsHitTestVisible="False">
                         <Border.RenderTransform>
-                            <TranslateTransform x:Name="SlidingTabTransform" X="0"/>
+                            <TransformGroup>
+                                <ScaleTransform x:Name="SlidingTabStretch" ScaleX="1" ScaleY="1"/>
+                                <TranslateTransform x:Name="SlidingTabTransform" X="0"/>
+                            </TransformGroup>
                         </Border.RenderTransform>
                     </Border>
 
@@ -247,24 +268,20 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- MODULAR CARDPANEL HOST (each CardPanel rendered by a dedicated UserControl) -->
+                <!-- MODULAR CARDPANEL HOST (all panels pre-laid out via Hidden so tab transitions have zero layout hitch) -->
                 <Grid x:Name="PanelContainer" ClipToBounds="True">
-                    <Grid.RenderTransform>
-                        <TranslateTransform x:Name="PanelSlideTransform" X="0"/>
-                    </Grid.RenderTransform>
-
                     <panels:MediaPanelView x:Name="PanelMedia"/>
-                    <panels:WebPanelView x:Name="PanelWeb" Visibility="Collapsed"/>
-                    <panels:NotificationsPanelView x:Name="PanelNotifications" Visibility="Collapsed"/>
-                    <panels:AgentsPanelView x:Name="PanelAgents" Visibility="Collapsed"/>
-                    <panels:ShelfPanelView x:Name="PanelShelf" Visibility="Collapsed"/>
-                    <panels:ClipboardPanelView x:Name="PanelClipboard" Visibility="Collapsed"/>
-                    <panels:WidgetsPanelView x:Name="PanelWidgets" Visibility="Collapsed"/>
-                    <panels:ControlsPanelView x:Name="PanelControls" Visibility="Collapsed"/>
-                    <panels:LauncherPanelView x:Name="PanelLauncher" Visibility="Collapsed"/>
-                    <panels:DeckPanelView x:Name="PanelDeck" Visibility="Collapsed"/>
-                    <panels:CallPanelView x:Name="PanelCall" Visibility="Collapsed"/>
-                    <panels:ChatPanelView x:Name="PanelChat" Visibility="Collapsed"/>
+                    <panels:WebPanelView x:Name="PanelWeb" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:NotificationsPanelView x:Name="PanelNotifications" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:AgentsPanelView x:Name="PanelAgents" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:ShelfPanelView x:Name="PanelShelf" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:ClipboardPanelView x:Name="PanelClipboard" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:WidgetsPanelView x:Name="PanelWidgets" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:ControlsPanelView x:Name="PanelControls" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:LauncherPanelView x:Name="PanelLauncher" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:DeckPanelView x:Name="PanelDeck" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:CallPanelView x:Name="PanelCall" Visibility="Hidden" IsHitTestVisible="False"/>
+                    <panels:ChatPanelView x:Name="PanelChat" Visibility="Hidden" IsHitTestVisible="False"/>
                 </Grid>
             </StackPanel>
         </Grid>

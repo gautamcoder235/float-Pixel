@@ -41,7 +41,8 @@ public static class SpringPresets
     public static readonly SpringSpec OpacityGlide = new(280.0, 33.5);
     public static readonly SpringSpec Fade = new(340.0, 36.8);
     public static readonly SpringSpec PanelSwitch = new(520.0, 42.0);
-    public static readonly SpringSpec TabIndicator = new(460.0, 35.5);
+    public static readonly SpringSpec TabProgress = new(390.0, 34.5);
+    public static readonly SpringSpec TabIndicator = new(440.0, 30.5);
 }
 
 /// <summary>
@@ -66,6 +67,11 @@ public sealed class SpringChannel
         Value = value;
         Target = value;
         Velocity = 0;
+    }
+
+    public void Impulse(double deltaVelocity)
+    {
+        Velocity += deltaVelocity;
     }
 
     public bool IsSettled(double positionTolerance = 0.12, double velocityTolerance = 0.25) =>
