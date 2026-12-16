@@ -142,7 +142,7 @@ public static class SmoothReveal
 
         int gen = NextGeneration(element);
         var duration = TimeSpan.FromMilliseconds(Math.Max(60, durationMs));
-        TimeSpan? beginTime = delayMs > 0 ? TimeSpan.FromMilliseconds(delayMs) : null;
+        TimeSpan beginTime = delayMs > 0 ? TimeSpan.FromMilliseconds(delayMs) : TimeSpan.Zero;
 
         element.Opacity = 0.0;
         var opAnim = new DoubleAnimation(0.0, 1.0, duration)
@@ -284,7 +284,7 @@ public static class SmoothReveal
         element.Opacity = fromOpacity;
         var anim = new DoubleAnimation(fromOpacity, 1.0, TimeSpan.FromMilliseconds(Math.Max(60, durationMs)))
         {
-            BeginTime = delayMs > 0 ? TimeSpan.FromMilliseconds(delayMs) : null,
+            BeginTime = delayMs > 0 ? TimeSpan.FromMilliseconds(delayMs) : TimeSpan.Zero,
             EasingFunction = CubicEaseOut
         };
         Timeline.SetDesiredFrameRate(anim, TargetFrameRate);
