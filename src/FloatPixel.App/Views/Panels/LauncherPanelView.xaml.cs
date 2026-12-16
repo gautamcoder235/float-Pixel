@@ -87,16 +87,42 @@ public partial class LauncherPanelView : UserControl
                 }
                 else
                 {
-                    var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Executables (*.exe;*.lnk)|*.exe;*.lnk|All files (*.*)|*.*" };
-                    if (dlg.ShowDialog() == true)
+                    BrowseForSlot(idx, settings, loc, onSave);
+                }
+            };
+
+            btn.AllowDrop = true;
+            btn.Drop += (_, e) =>
+            {
+                if (e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] files && files.Length > 0 && File.Exists(files[0]))
+                {
+                    while (settings.LaunchApps.Count <= idx) settings.LaunchApps.Add(string.Empty);
+                    settings.LaunchApps[idx] = files[0];
+                    onSave();
+                    BindSlots(settings, loc, onSave);
+                }
+            };
+
+            var menu = new System.Windows.Controls.ContextMenu();
+            var pickItem = new System.Windows.Controls.MenuItem { Header = loc.T("Choose…") };
+            pickItem.Click += (_, _) => BrowseForSlot(idx, settings, loc, onSave);
+            menu.Items.Add(pickItem);
+
+            if (hasApp)
+            {
+                var clearItem = new System.Windows.Controls.MenuItem { Header = loc.T("Remove") };
+                clearItem.Click += (_, _) =>
+                {
+                    if (idx < settings.LaunchApps.Count)
                     {
-                        while (settings.LaunchApps.Count <= idx) settings.LaunchApps.Add(string.Empty);
-                        settings.LaunchApps[idx] = dlg.FileName;
+                        settings.LaunchApps[idx] = string.Empty;
                         onSave();
                         BindSlots(settings, loc, onSave);
                     }
-                }
-            };
+                };
+                menu.Items.Add(clearItem);
+            }
+            btn.ContextMenu = menu;
 
             sp.Children.Add(btn);
             sp.Children.Add(new TextBlock
@@ -110,6 +136,18 @@ public partial class LauncherPanelView : UserControl
                 Margin = new Thickness(0, 6, 0, 0)
             });
             AppLaunchSlotsGrid.Children.Add(sp);
+        }
+    }
+
+    private void BrowseForSlot(int idx, NotchSettings settings, LocalizationService loc, Action onSave)
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Executables (*.exe;*.lnk)|*.exe;*.lnk|All files (*.*)|*.*" };
+        if (dlg.ShowDialog() == true)
+        {
+            while (settings.LaunchApps.Count <= idx) settings.LaunchApps.Add(string.Empty);
+            settings.LaunchApps[idx] = dlg.FileName;
+            onSave();
+            BindSlots(settings, loc, onSave);
         }
     }
 

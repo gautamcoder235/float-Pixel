@@ -6,9 +6,65 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <WrapPanel x:Name="WebPinsPanel" Margin="2,4"/>
-        <TextBlock x:Name="WebHintText" Grid.Row="1" Text="Add a site: any page, signed in, one click away."
-                   Foreground="{StaticResource TextSubtleBrush}" FontFamily="{DynamicResource ActiveUiFont}" FontSize="{StaticResource FontSizeBase}" Margin="4,6,0,2"/>
+
+        <ScrollViewer Style="{StaticResource HiddenScrollViewer}">
+            <WrapPanel x:Name="WebPinsPanel" Margin="2,4"/>
+        </ScrollViewer>
+
+        <Border x:Name="AddPinBar"
+                Grid.Row="1"
+                Visibility="Collapsed"
+                Background="{StaticResource TileSurfaceBrush}"
+                BorderBrush="{StaticResource DividerBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="8,5"
+                Margin="2,4,2,4">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="120"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="PinNameBox"
+                         Background="{StaticResource SliderTrackBrush}"
+                         Foreground="{StaticResource TextPrimaryBrush}"
+                         BorderBrush="{StaticResource DividerBrush}"
+                         BorderThickness="1"
+                         Padding="6,3"
+                         FontSize="{StaticResource FontSizeSm}"
+                         Margin="0,0,6,0"
+                         ToolTip="Optional label"/>
+                <TextBox x:Name="PinUrlBox"
+                         Grid.Column="1"
+                         Background="{StaticResource SliderTrackBrush}"
+                         Foreground="{StaticResource TextPrimaryBrush}"
+                         BorderBrush="{StaticResource DividerBrush}"
+                         BorderThickness="1"
+                         Padding="6,3"
+                         FontSize="{StaticResource FontSizeSm}"
+                         Margin="0,0,6,0"
+                         KeyDown="PinUrlBox_KeyDown"/>
+                <Button x:Name="AddPinConfirmBtn"
+                        Grid.Column="2"
+                        Content="Add"
+                        Style="{StaticResource PillBtnStyle}"
+                        Padding="10,4"
+                        Margin="0,0,4,0"
+                        Click="AddPinConfirmBtn_Click"/>
+                <Button x:Name="AddPinCancelBtn"
+                        Grid.Column="3"
+                        Content="Cancel"
+                        Style="{StaticResource PillBtnStyle}"
+                        Padding="8,4"
+                        Click="AddPinCancelBtn_Click"/>
+            </Grid>
+        </Border>
+
+        <TextBlock x:Name="WebHintText" Grid.Row="2" Text="Add a site: any page, signed in, one click away."
+                   Foreground="{StaticResource TextSubtleBrush}" FontFamily="{DynamicResource ActiveUiFont}" FontSize="{StaticResource FontSizeBase}" Margin="4,4,0,2"/>
     </Grid>
 </UserControl>

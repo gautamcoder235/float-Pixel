@@ -13,11 +13,14 @@ public sealed record SystemMetricsSnapshot(
     double UploadBytesPerSec,
     int? BatteryPercent,
     bool IsCharging,
+    int? BatteryRemainingSeconds,
+    double CompositorFps,
+    double CompositorFrametimeMs,
     IReadOnlyList<double> CpuHistory,
     IReadOnlyList<double> GpuHistory,
     IReadOnlyList<double> RamHistory);
 
-public sealed class SystemMetricsService
+public sealed class SystemMetricsService : IDisposable
 {
     private const int HistoryLength = 24;
     private readonly List<double> _cpuHistory = Enumerable.Repeat(0.0, HistoryLength).ToList();
@@ -35,6 +38,10 @@ public sealed class SystemMetricsService
     private IntPtr _pdhQuery;
     private IntPtr _pdhGpuCounter;
     private bool _pdhInitTried;
+    private ulong _prevFramesDisplayed;
+    private DateTimeOffset _prevDwmSample = DateTimeOffset.MinValue;
+    private double _lastCompositorFps;
+    private double _lastCompositorFrametimeMs;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct FILETIME
@@ -76,6 +83,64 @@ public sealed class SystemMetricsService
         public uint CStatus;
         public double doubleValue;
     }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct UNSIGNED_RATIO
+    {
+        public uint uiNumerator;
+        public uint uiDenominator;
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
+    private struct DWM_TIMING_INFO
+    {
+        public uint cbSize;
+        public UNSIGNED_RATIO rateRefresh;
+        public ulong qpcRefreshPeriod;
+        public UNSIGNED_RATIO rateCompose;
+        public ulong qpcVBlank;
+        public ulong cRefresh;
+        public uint cDXRefresh;
+        public ulong qpcCompose;
+        public ulong cFrame;
+        public uint cDXPresent;
+        public ulong cRefreshFrame;
+        public ulong cFrameSubmitted;
+        public uint cDXPresentSubmitted;
+        public ulong cFrameConfirmed;
+        public uint cDXPresentConfirmed;
+        public ulong cRefreshConfirmed;
+        public uint cDXRefreshConfirmed;
+        public ulong cFramesLate;
+        public uint cFramesOutstanding;
+        public ulong cFrameDisplayed;
+        public ulong qpcFrameDisplayed;
+        public ulong cRefreshFrameDisplayed;
+        public ulong cFrameComplete;
+        public ulong qpcFrameComplete;
+        public ulong cFramePending;
+        public ulong qpcFramePending;
+        public ulong cFramesDisplayed;
+        public ulong cFramesComplete;
+        public ulong cFramesPending;
+        public ulong cFramesAvailable;
+        public ulong cFramesDropped;
+        public ulong cFramesMissed;
+        public ulong cRefreshNextDisplayed;
+        public ulong cRefreshNextPresented;
+        public ulong cRefreshesDisplayed;
+        public ulong cRefreshesPresented;
+        public ulong cRefreshStarted;
+        public ulong cPixelsReceived;
+        public ulong cPixelsDrawn;
+        public ulong cBuffersEmpty;
+    }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetCompositionTimingInfo(IntPtr hwnd, ref DWM_TIMING_INFO pTimingInfo);
+
+    [DllImport("pdh.dll")]
+    private static extern int PdhCloseQuery(IntPtr hQuery);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
@@ -171,15 +236,23 @@ public sealed class SystemMetricsService
 
         int? batteryPct = null;
         bool charging = false;
+        int? batteryLifeSec = null;
         if (GetSystemPowerStatus(out var power) && power.BatteryFlag != 128 && power.BatteryLifePercent <= 100)
         {
             batteryPct = power.BatteryLifePercent;
             charging = power.ACLineStatus == 1;
+            if (!charging && power.BatteryLifeTime > 0 && power.BatteryLifeTime < 86400 * 3)
+            {
+                batteryLifeSec = power.BatteryLifeTime;
+            }
         }
+
+        var (fps, frametimeMs) = SampleCompositorTiming();
 
         return new SystemMetricsSnapshot(
             cpu, gpu, ramPct, usedGb, totalGb,
-            rxPerSec, txPerSec, batteryPct, charging,
+            rxPerSec, txPerSec, batteryPct, charging, batteryLifeSec,
+            fps, frametimeMs,
             _cpuHistory.ToArray(), _gpuHistory.ToArray(), _ramHistory.ToArray());
     }
 
@@ -251,5 +324,63 @@ public sealed class SystemMetricsService
         _prevSampleTime = now;
 
         return (rxRate, txRate);
+    }
+
+    private (double fps, double frametimeMs) SampleCompositorTiming()
+    {
+        try
+        {
+            var info = new DWM_TIMING_INFO
+            {
+                cbSize = (uint)Marshal.SizeOf<DWM_TIMING_INFO>()
+            };
+
+            if (DwmGetCompositionTimingInfo(IntPtr.Zero, ref info) != 0)
+            {
+                return (_lastCompositorFps, _lastCompositorFrametimeMs);
+            }
+
+            double refreshHz = info.rateRefresh.uiDenominator > 0
+                ? (double)info.rateRefresh.uiNumerator / info.rateRefresh.uiDenominator
+                : 60.0;
+
+            var now = DateTimeOffset.UtcNow;
+            if (_prevDwmSample == DateTimeOffset.MinValue || info.cRefresh < _prevFramesDisplayed)
+            {
+                _prevFramesDisplayed = info.cRefresh;
+                _prevDwmSample = now;
+                _lastCompositorFps = refreshHz;
+                _lastCompositorFrametimeMs = refreshHz > 0 ? 1000.0 / refreshHz : 16.67;
+                return (_lastCompositorFps, _lastCompositorFrametimeMs);
+            }
+
+            double elapsed = (now - _prevDwmSample).TotalSeconds;
+            if (elapsed >= 0.4)
+            {
+                ulong frameDelta = info.cRefresh - _prevFramesDisplayed;
+                double measured = frameDelta / elapsed;
+                double clamped = measured > 1.0 ? Math.Min(measured, Math.Max(refreshHz * 1.5, 360.0)) : refreshHz;
+                _lastCompositorFps = clamped;
+                _lastCompositorFrametimeMs = clamped > 0 ? 1000.0 / clamped : 16.67;
+                _prevFramesDisplayed = info.cRefresh;
+                _prevDwmSample = now;
+            }
+        }
+        catch
+        {
+            // DWM composition timing unavailable under remote/virtual display drivers
+        }
+
+        return (_lastCompositorFps, _lastCompositorFrametimeMs);
+    }
+
+    public void Dispose()
+    {
+        if (_pdhQuery != IntPtr.Zero)
+        {
+            try { PdhCloseQuery(_pdhQuery); } catch { }
+            _pdhQuery = IntPtr.Zero;
+            _pdhGpuCounter = IntPtr.Zero;
+        }
     }
 }

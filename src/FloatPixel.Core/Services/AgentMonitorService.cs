@@ -10,7 +10,7 @@ public sealed record AgentActivityItem(
 
 public sealed class AgentMonitorService
 {
-    private readonly Dictionary<int, DateTimeOffset> _firstSeen = new();
+    private readonly Dictionary<int, (string DisplayName, DateTimeOffset FirstSeen)> _tracked = new();
 
     private static readonly (string ProcessPattern, string DisplayName)[] KnownAgents =
     [
@@ -22,8 +22,12 @@ public sealed class AgentMonitorService
     ];
 
     public IReadOnlyList<AgentActivityItem> PollActiveAgents()
+        => PollAgents(out _);
+
+    public IReadOnlyList<AgentActivityItem> PollAgents(out IReadOnlyList<string> completedNames)
     {
         var results = new List<AgentActivityItem>();
+        var finished = new List<string>();
         var alivePids = new HashSet<int>();
         var now = DateTimeOffset.UtcNow;
 
@@ -31,42 +35,51 @@ public sealed class AgentMonitorService
         {
             foreach (var proc in Process.GetProcesses())
             {
-                try
+                using (proc)
                 {
-                    var pname = proc.ProcessName;
-                    foreach (var (pattern, display) in KnownAgents)
+                    try
                     {
-                        if (pname.Contains(pattern, StringComparison.OrdinalIgnoreCase) &&
-                            !string.IsNullOrWhiteSpace(proc.MainWindowTitle))
+                        var pname = proc.ProcessName;
+                        foreach (var (pattern, display) in KnownAgents)
                         {
-                            alivePids.Add(proc.Id);
-                            if (!_firstSeen.ContainsKey(proc.Id))
+                            if (pname.Contains(pattern, StringComparison.OrdinalIgnoreCase) &&
+                                !string.IsNullOrWhiteSpace(proc.MainWindowTitle))
                             {
-                                _firstSeen[proc.Id] = proc.StartTime.ToUniversalTime();
-                            }
-                            var elapsed = now - _firstSeen[proc.Id];
-                            string title = proc.MainWindowTitle;
-                            string workspace = title.Split(['-', '—', '/'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? display;
+                                alivePids.Add(proc.Id);
+                                if (!_tracked.TryGetValue(proc.Id, out var entry))
+                                {
+                                    DateTimeOffset startUtc;
+                                    try { startUtc = proc.StartTime.ToUniversalTime(); }
+                                    catch { startUtc = now; }
+                                    entry = (display, startUtc);
+                                    _tracked[proc.Id] = entry;
+                                }
+                                var elapsed = now - entry.FirstSeen;
+                                string title = proc.MainWindowTitle;
+                                string workspace = title.Split(['-', '—', '/'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? display;
 
-                            results.Add(new AgentActivityItem(
-                                display,
-                                "Active session",
-                                workspace,
-                                elapsed.TotalMinutes >= 1 ? $"{(int)elapsed.TotalMinutes}m" : $"{Math.Max(1, (int)elapsed.TotalSeconds)}s"));
-                            break;
+                                results.Add(new AgentActivityItem(
+                                    display,
+                                    "Active session",
+                                    workspace,
+                                    elapsed.TotalMinutes >= 1 ? $"{(int)elapsed.TotalMinutes}m" : $"{Math.Max(1, (int)elapsed.TotalSeconds)}s"));
+                                break;
+                            }
                         }
                     }
+                    catch { }
                 }
-                catch { }
             }
         }
         catch { }
 
-        foreach (var stale in _firstSeen.Keys.Where(k => !alivePids.Contains(k)).ToList())
+        foreach (var kvp in _tracked.Where(k => !alivePids.Contains(k.Key)).ToList())
         {
-            _firstSeen.Remove(stale);
+            finished.Add(kvp.Value.DisplayName);
+            _tracked.Remove(kvp.Key);
         }
 
+        completedNames = finished;
         return results;
     }
 }

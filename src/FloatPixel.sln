@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FloatPixel.Core", "FloatPix
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FloatPixel.App", "FloatPixel.App\FloatPixel.App.csproj", "{37332D7D-61B7-4330-862B-F28CA7953E24}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FloatPixel.Tests", "FloatPixel.Tests\FloatPixel.Tests.csproj", "{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,6 +43,18 @@ Global
 		{37332D7D-61B7-4330-862B-F28CA7953E24}.Release|x64.Build.0 = Release|x64
 		{37332D7D-61B7-4330-862B-F28CA7953E24}.Release|x86.ActiveCfg = Release|x64
 		{37332D7D-61B7-4330-862B-F28CA7953E24}.Release|x86.Build.0 = Release|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Debug|Any CPU.Build.0 = Debug|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Debug|x64.ActiveCfg = Debug|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Debug|x64.Build.0 = Debug|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Debug|x86.ActiveCfg = Debug|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Debug|x86.Build.0 = Debug|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Release|Any CPU.ActiveCfg = Release|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Release|Any CPU.Build.0 = Release|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Release|x64.ActiveCfg = Release|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Release|x64.Build.0 = Release|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Release|x86.ActiveCfg = Release|x64
+		{54482B55-7B1D-4CA4-A9B6-6C827FCB11C1}.Release|x86.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

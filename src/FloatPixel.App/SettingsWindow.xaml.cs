@@ -184,8 +184,12 @@ public partial class SettingsWindow : Window
         });
         AddToggleRow(_loc.T("Slim strip under maximized windows"), _loc.T("Collapse to a thin line so the island never covers browser tabs. Rest the cursor on it to open."), _settings.SlimWhenCovered, v => { _settings.SlimWhenCovered = v; SaveAndNotify(); });
         AddToggleRow(_loc.T("Hide in fullscreen apps and games"), _loc.T("Hide the island when another app is fullscreen."), _settings.HideInFullscreen, v => { _settings.HideInFullscreen = v; SaveAndNotify(); });
+        AddToggleRow(_loc.T("Hidden until hover"), _loc.T("Dim the resting pill along the top edge until the cursor touches it."), _settings.HiddenUntilHover, v => { _settings.HiddenUntilHover = v; SaveAndNotify(); });
         AddSegmentedRow(_loc.T("When the island opens"), _loc.T("Last tab opens where you left off. Music opens on the music card."), ["last", "music"], _settings.OpenOn, v => { _settings.OpenOn = v; SaveAndNotify(); });
         AddToggleRow(_loc.T("Volume"), _loc.T("Show volume in the island (hide Windows popup)"), _settings.ShowVolumeHud, v => { _settings.ShowVolumeHud = v; SaveAndNotify(); });
+        AddToggleRow(_loc.T("Battery"), _loc.T("Show charger plug/unplug and low-battery alerts in the island."), _settings.ShowBatteryHud, v => { _settings.ShowBatteryHud = v; SaveAndNotify(); });
+        AddToggleRow(_loc.T("Caps Lock / Num Lock"), _loc.T("Show a brief HUD when toggling Caps Lock or Num Lock."), _settings.ShowLockKeysHud, v => { _settings.ShowLockKeysHud = v; SaveAndNotify(); });
+        AddToggleRow(_loc.T("Mirror Windows notifications"), _loc.T("Mirror system toast notifications to the Notifications panel and island HUD."), _settings.MirrorNotifications, v => { _settings.MirrorNotifications = v; SaveAndNotify(); });
     }
 
     private void RenderAccessibility()
@@ -206,6 +210,7 @@ public partial class SettingsWindow : Window
         AddDropdownRow(_loc.T("When resting, show"), _loc.T("What appears on the compact pill when nothing is playing."), ["empty", "clock", "weather", "stats", "battery"], _settings.IdleShows, v => { _settings.IdleShows = v; SaveAndNotify(); });
         AddDropdownRow(_loc.T("Font"), _loc.T("Typeface from recovered package assets."), ["geist", "inter", "manrope", "notosans", "nunito", "roboto", "quicksand"], _settings.Font, v => { _settings.Font = v; SaveAndNotify(); });
         AddSegmentedRow(_loc.T("Surface"), _loc.T("Choose the island surface tone."), ["black", "glass", "graphite"], _settings.Surface, v => { _settings.Surface = v; SaveAndNotify(); });
+        AddSliderRow(_loc.T("Glass opacity"), _loc.T("Translucency when Surface is set to glass."), 10, 95, _settings.GlassBlur, v => { _settings.GlassBlur = v; SaveAndNotify(); });
         AddDropdownRow(_loc.T("Accent"), _loc.T("Accent indicator color for active tabs and progress."), ["green", "white", "blue", "purple", "pink", "orange", "teal"], _settings.Accent, v => { _settings.Accent = v; SaveAndNotify(); });
         AddSegmentedRow(_loc.T("Visualizer"), _loc.T("Compact pill audio visualizer style."), ["pixels", "off"], _settings.Visualizer, v => { _settings.Visualizer = v; SaveAndNotify(); });
     }
@@ -216,6 +221,7 @@ public partial class SettingsWindow : Window
         AddSegmentedRow(_loc.T("Position"), _loc.T("Horizontal alignment along the top of your screen."), ["Left", "Center", "Right"], _settings.Position, v => { _settings.Position = v; SaveAndNotify(); });
         AddSliderRow(_loc.T("Top gap"), _loc.T("Distance from the top screen edge (dip)."), 0, 32, _settings.TopGapDip, v => { _settings.TopGapDip = v; SaveAndNotify(); });
         AddSliderRow(_loc.T("Open delay"), _loc.T("How long the cursor rests before opening the island (ms)."), 50, 600, _settings.HoverDelayMs, v => { _settings.HoverDelayMs = v; SaveAndNotify(); });
+        AddToggleRow(_loc.T("All monitors"), _loc.T("Follow your active cursor across multiple displays while resting."), _settings.AllMonitors, v => { _settings.AllMonitors = v; SaveAndNotify(); });
         AddInfoRow(_loc.T("Always on top"), _loc.T("Keep the island floating above normal windows."));
     }
 
