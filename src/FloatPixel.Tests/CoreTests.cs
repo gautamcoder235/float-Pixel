@@ -276,4 +276,27 @@ public class CoreTests
         Assert.True(FloatPixel.Helpers.InteractionBehavior.ShouldParentSuppressClick(childOwnedInitialDown: false, eventOriginatedFromParent: false));
         Assert.False(FloatPixel.Helpers.InteractionBehavior.ShouldParentSuppressClick(childOwnedInitialDown: false, eventOriginatedFromParent: true));
     }
+
+    [Fact]
+    public void DiscordRpcService_EmptyClientId_SetsActionableErrorAndStaysDisconnected()
+    {
+        using var discord = new DiscordRpcService();
+        var settings = new NotchSettings();
+        discord.Connect("   ", string.Empty, settings, userInitiated: true);
+        var snap = discord.GetSnapshot();
+        Assert.False(snap.Connected);
+        Assert.False(snap.InVoice);
+        Assert.False(string.IsNullOrWhiteSpace(snap.Error));
+    }
+
+    [Fact]
+    public void NotificationService_AddNoticeWithAppMetadata_PreservesIconAndAumid()
+    {
+        var svc = new NotificationService();
+        byte[] iconBytes = [0x89, 0x50, 0x4E, 0x47];
+        svc.AddNotice("Spotify", "Now Playing", "Track Title", maxCount: 20, appAumid: "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", appIconBytes: iconBytes);
+        Assert.Single(svc.Items);
+        Assert.Equal("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", svc.Items[0].AppAumid);
+        Assert.Equal(iconBytes, svc.Items[0].AppIconBytes);
+    }
 }

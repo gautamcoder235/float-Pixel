@@ -289,14 +289,15 @@ public partial class ClipboardPanelView : UserControl
         {
             var img = new System.Windows.Controls.Image
             {
-                Source = LoadBitmap(File.ReadAllBytes(item.ImagePath)),
                 Stretch = Stretch.UniformToFill
             };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            LoadBitmapAsync(img, item.ImagePath);
             var imgFrame = new Border
             {
                 Margin = new Thickness(5),
                 CornerRadius = new CornerRadius(10),
+                Background = cardBg,
                 ClipToBounds = true,
                 Child = img
             };
@@ -499,6 +500,21 @@ public partial class ClipboardPanelView : UserControl
 
     private static void SetPillStyle(System.Windows.Controls.Button btn, bool active)
         => btn.Style = (Style)System.Windows.Application.Current.FindResource(active ? "WhitePillBtnStyle" : "PillBtnStyle");
+
+    private static async void LoadBitmapAsync(System.Windows.Controls.Image target, string path)
+    {
+        try
+        {
+            var img = await Task.Run(() =>
+            {
+                if (!File.Exists(path)) return null;
+                return LoadBitmap(File.ReadAllBytes(path));
+            }).ConfigureAwait(false);
+            if (img is null) return;
+            await target.Dispatcher.InvokeAsync(() => target.Source = img);
+        }
+        catch { }
+    }
 
     private static BitmapImage? LoadBitmap(byte[] bytes)
     {

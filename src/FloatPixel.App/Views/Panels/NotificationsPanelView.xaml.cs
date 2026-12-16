@@ -1,11 +1,15 @@
+using System.Drawing;
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Services;
 using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 using Color = System.Windows.Media.Color;
+using Image = System.Windows.Controls.Image;
 using UserControl = System.Windows.Controls.UserControl;
 
 namespace FloatPixel.Views.Panels;
@@ -191,23 +195,33 @@ public partial class NotificationsPanelView : UserControl
         Style iconBtnStyle,
         Geometry closeGeo)
     {
+        var (iconBmp, themeColor) = ResolveAppIconAndTheme(item);
+
+        // App-themed translucent wash over dark obsidian surface (matching NotchPixel)
+        var normalBg = CreateAppThemeCardBrush(themeColor, hover: false);
+        var hoverBg = CreateAppThemeCardBrush(themeColor, hover: true);
+        var normalBorder = new SolidColorBrush(Color.FromArgb(0x36, themeColor.R, themeColor.G, themeColor.B));
+        normalBorder.Freeze();
+        var hoverBorder = new SolidColorBrush(Color.FromArgb(0x5E, themeColor.R, themeColor.G, themeColor.B));
+        hoverBorder.Freeze();
+
         var card = new Border
         {
+            Background = normalBg,
+            BorderBrush = normalBorder,
             BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 9, 10, 9),
             Margin = new Thickness(0, 0, 0, 7)
         };
-        card.SetResourceReference(Border.BackgroundProperty, "CardSurfaceBrush");
-        card.SetResourceReference(Border.BorderBrushProperty, "SurfaceSubtleBorderBrush");
         card.SetResourceReference(Border.CornerRadiusProperty, "RadiusCard");
 
         var root = new Grid();
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var avatar = BuildAvatarBadge(item.AppName);
-        avatar.VerticalAlignment = VerticalAlignment.Top;
-        avatar.Margin = new Thickness(0, 1, 10, 0);
+        var avatar = BuildAvatarBadge(item.AppName, iconBmp, themeColor);
+        avatar.VerticalAlignment = VerticalAlignment.Center;
+        avatar.Margin = new Thickness(0, 0, 11, 0);
         root.Children.Add(avatar);
 
         var contentCol = new StackPanel();
@@ -343,12 +357,14 @@ public partial class NotificationsPanelView : UserControl
 
         card.MouseEnter += (_, _) =>
         {
-            card.SetResourceReference(Border.BackgroundProperty, "TileHoverBrush");
+            card.Background = hoverBg;
+            card.BorderBrush = hoverBorder;
             removeBtn.Opacity = 1.0;
         };
         card.MouseLeave += (_, _) =>
         {
-            card.SetResourceReference(Border.BackgroundProperty, "CardSurfaceBrush");
+            card.Background = normalBg;
+            card.BorderBrush = normalBorder;
             removeBtn.Opacity = 0.45;
         };
 
@@ -357,34 +373,155 @@ public partial class NotificationsPanelView : UserControl
         return card;
     }
 
-    private static Border BuildAvatarBadge(string? appName)
+    private static (BitmapImage? Icon, Color Theme) ResolveAppIconAndTheme(AppNotificationItem item)
     {
+        BitmapImage? bmp = null;
+        if (item.AppIconBytes is { Length: > 0 })
+        {
+            try
+            {
+                var img = new BitmapImage();
+                using var ms = new MemoryStream(item.AppIconBytes);
+                img.BeginInit();
+                img.CacheOption = BitmapCacheOption.OnLoad;
+                img.StreamSource = ms;
+                img.EndInit();
+                img.Freeze();
+                bmp = img;
+
+                Color? sampled = SampleIconThemeColor(item.AppIconBytes);
+                if (sampled.HasValue) return (bmp, sampled.Value);
+            }
+            catch { }
+        }
+
+        string app = (item.AppName ?? string.Empty).ToLowerInvariant();
+        if (app.Contains("instagram")) return (bmp, Color.FromRgb(225, 48, 108));
+        if (app.Contains("discord")) return (bmp, Color.FromRgb(88, 101, 242));
+        if (app.Contains("spotify")) return (bmp, Color.FromRgb(30, 215, 96));
+        if (app.Contains("whatsapp")) return (bmp, Color.FromRgb(37, 211, 102));
+        if (app.Contains("youtube")) return (bmp, Color.FromRgb(255, 48, 48));
+        if (app.Contains("telegram")) return (bmp, Color.FromRgb(42, 171, 238));
+        if (app.Contains("slack")) return (bmp, Color.FromRgb(224, 30, 90));
+        if (app.Contains("teams")) return (bmp, Color.FromRgb(98, 100, 167));
+        if (app.Contains("chrome")) return (bmp, Color.FromRgb(66, 133, 244));
+        if (app.Contains("edge")) return (bmp, Color.FromRgb(0, 120, 215));
+        if (app.Contains("code")) return (bmp, Color.FromRgb(0, 122, 204));
+        if (app.Contains("obs")) return (bmp, Color.FromRgb(48, 46, 56));
+        if (app.Contains("float pixel")) return (bmp, Color.FromRgb(34, 197, 94));
+
+        int paletteIdx = Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(item.AppName ?? "W")) % AvatarPalette.Length;
+        return (bmp, AvatarPalette[paletteIdx].Fg);
+    }
+
+    private static Color? SampleIconThemeColor(byte[] bytes)
+    {
+        try
+        {
+            using var ms = new MemoryStream(bytes);
+            using var bmp = new Bitmap(ms);
+            long r = 0, g = 0, b = 0, count = 0;
+            int sx = Math.Max(1, bmp.Width / 8);
+            int sy = Math.Max(1, bmp.Height / 8);
+            for (int y = 0; y < bmp.Height; y += sy)
+            {
+                for (int x = 0; x < bmp.Width; x += sx)
+                {
+                    var px = bmp.GetPixel(x, y);
+                    if (px.A < 120) continue;
+                    int max = Math.Max(px.R, Math.Max(px.G, px.B));
+                    int min = Math.Min(px.R, Math.Min(px.G, px.B));
+                    if (max < 40 || (max - min) < 18) continue;
+                    r += px.R; g += px.G; b += px.B; count++;
+                }
+            }
+            if (count > 0)
+            {
+                return Color.FromRgb(
+                    (byte)Math.Clamp((int)(r / count), 60, 245),
+                    (byte)Math.Clamp((int)(g / count), 60, 245),
+                    (byte)Math.Clamp((int)(b / count), 60, 245));
+            }
+        }
+        catch { }
+        return null;
+    }
+
+    private static Brush CreateAppThemeCardBrush(Color c, bool hover)
+    {
+        byte leftAlpha = hover ? (byte)0x38 : (byte)0x26;
+        byte rightAlpha = hover ? (byte)0x16 : (byte)0x0E;
+        var grad = new LinearGradientBrush
+        {
+            StartPoint = new System.Windows.Point(0, 0),
+            EndPoint = new System.Windows.Point(1, 1),
+            GradientStops =
+            [
+                new GradientStop(Color.FromArgb(leftAlpha, c.R, c.G, c.B), 0.0),
+                new GradientStop(Color.FromArgb(rightAlpha, c.R, c.G, c.B), 0.65),
+                new GradientStop(hover ? Color.FromArgb(0xE8, 0x1D, 0x1D, 0x24) : Color.FromArgb(0xDC, 0x14, 0x14, 0x19), 1.0)
+            ]
+        };
+        grad.Freeze();
+        return grad;
+    }
+
+    private static Border BuildAvatarBadge(string? appName, BitmapImage? iconBmp, Color themeColor)
+    {
+        if (iconBmp is not null)
+        {
+            var clip = new RectangleGeometry(new Rect(0, 0, 32, 32), 9, 9);
+            clip.Freeze();
+            var img = new Image
+            {
+                Source = iconBmp,
+                Stretch = Stretch.UniformToFill,
+                Clip = clip
+            };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+
+            var border = new SolidColorBrush(Color.FromArgb(0x38, themeColor.R, themeColor.G, themeColor.B));
+            border.Freeze();
+            return new Border
+            {
+                Width = 32,
+                Height = 32,
+                CornerRadius = new CornerRadius(9),
+                BorderBrush = border,
+                BorderThickness = new Thickness(1),
+                Child = img
+            };
+        }
+
         string clean = string.IsNullOrWhiteSpace(appName) ? "W" : appName.Trim();
         string monogram = GetMonogram(clean);
-        int paletteIdx = Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(clean)) % AvatarPalette.Length;
-        var (bgColor, fgColor) = AvatarPalette[paletteIdx];
 
-        var bg = new SolidColorBrush(bgColor);
+        var bg = new SolidColorBrush(Color.FromArgb(0x36, themeColor.R, themeColor.G, themeColor.B));
         bg.Freeze();
-        var fg = new SolidColorBrush(fgColor);
+        var borderFallback = new SolidColorBrush(Color.FromArgb(0x4A, themeColor.R, themeColor.G, themeColor.B));
+        borderFallback.Freeze();
+        var fg = new SolidColorBrush(Color.FromRgb(
+            (byte)Math.Min(255, themeColor.R + 75),
+            (byte)Math.Min(255, themeColor.G + 75),
+            (byte)Math.Min(255, themeColor.B + 75)));
         fg.Freeze();
 
         var badge = new Border
         {
-            Width = 30,
-            Height = 30,
+            Width = 32,
+            Height = 32,
             Background = bg,
-            BorderThickness = new Thickness(1)
+            BorderBrush = borderFallback,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(9)
         };
-        badge.SetResourceReference(Border.CornerRadiusProperty, "RadiusTile");
-        badge.SetResourceReference(Border.BorderBrushProperty, "SurfaceSubtleBorderBrush");
 
         var text = new TextBlock
         {
             Text = monogram,
             Foreground = fg,
             FontWeight = FontWeights.Bold,
-            FontSize = 11.5,
+            FontSize = 12,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };

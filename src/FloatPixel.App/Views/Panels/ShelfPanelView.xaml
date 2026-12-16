@@ -15,26 +15,57 @@
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
-            <TextBlock x:Name="ShelfTitleText" Text="Shelf" Foreground="{StaticResource TextSecondaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSection}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="ShelfTitleText" Text="Shelf" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSection}" VerticalAlignment="Center"/>
             <TextBlock x:Name="ShelfCountText" Grid.Column="1" Visibility="Collapsed" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeSm}" VerticalAlignment="Center" Margin="10,0,10,0" TextTrimming="CharacterEllipsis"/>
 
-            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button x:Name="SendToPhoneBtn" Style="{StaticResource WhitePillBtnStyle}" Padding="12,5" Click="SendToPhoneBtn_Click" Margin="0,0,8,0">
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="SendToPhoneBtn" AutomationProperties.Name="Send to phone" Style="{StaticResource WhitePillBtnStyle}" Padding="13,5" Click="SendToPhoneBtn_Click" Margin="0,0,8,0">
                     <StackPanel Orientation="Horizontal">
-                        <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextInverseBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Smartphone}"/>
-                        <TextBlock x:Name="SendToPhoneText" Text="Send to phone" VerticalAlignment="Center"/>
+                        <Path Width="13" Height="13" Stretch="Uniform" Stroke="{StaticResource TextInverseBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Smartphone}"/>
+                        <TextBlock x:Name="SendToPhoneText" Text="Send to phone" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
                 </Button>
-                <Button x:Name="ClearBtn" Content="Clear" Style="{StaticResource PillBtnStyle}" Padding="10,5" Click="ClearBtn_Click"/>
+                <Button x:Name="ImportFilesBtn" AutomationProperties.Name="Add files" Style="{StaticResource MediaCircleIconBtnStyle}" Width="30" Height="30" Click="ImportFilesBtn_Click">
+                    <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource Lucide_Download}"/>
+                </Button>
+                <Button x:Name="ClearBtn" AutomationProperties.Name="Clear shelf" Content="Clear" Style="{StaticResource PillBtnStyle}" Padding="10,5" Margin="6,0,0,0" Visibility="Collapsed" Click="ClearBtn_Click"/>
             </StackPanel>
         </Grid>
 
-        <!-- Empty Dropzone -->
-        <Grid x:Name="ShelfEmptyDropzone" Grid.Row="1">
-            <Rectangle RadiusX="16" RadiusY="16" Fill="{StaticResource DropzoneBgBrush}" Stroke="{StaticResource DropzoneBorderBrush}" StrokeThickness="1.5" StrokeDashArray="5 4"/>
+        <!-- Empty Dropzone (1:1 layered vector illustration + drop prompt) -->
+        <Grid x:Name="ShelfEmptyDropzone" Grid.Row="1" Cursor="Hand" Background="Transparent" MouseLeftButtonUp="Dropzone_MouseLeftButtonUp">
+            <Rectangle RadiusX="16" RadiusY="16" Fill="{StaticResource DropzoneBgBrush}" Stroke="#2AFFFFFF" StrokeThickness="1.35" StrokeDashArray="5 3.5"/>
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Orientation="Horizontal">
-                <Path Width="34" Height="28" Stretch="Uniform" Stroke="{StaticResource DividerBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" VerticalAlignment="Center" Margin="0,0,18,0" Data="{StaticResource Lucide_Folder}"/>
+                <Canvas Width="82" Height="56" Margin="0,0,20,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <Border Canvas.Left="5" Canvas.Top="8" Width="28" Height="36" CornerRadius="4.5" Background="#0C0C10" BorderBrush="#28FFFFFF" BorderThickness="1.25">
+                        <Border.RenderTransform>
+                            <RotateTransform Angle="-11" CenterX="14" CenterY="18"/>
+                        </Border.RenderTransform>
+                        <Border Margin="3.5" CornerRadius="2.5" BorderBrush="#22FFFFFF" BorderThickness="1">
+                            <Canvas Width="18" Height="22">
+                                <Ellipse Canvas.Left="2.5" Canvas.Top="3" Width="4" Height="4" Fill="#2AFFFFFF"/>
+                                <Path Data="M1,18 L6.5,11.5 L10.5,15.5 L13.5,13 L17,18" Stroke="#2AFFFFFF" StrokeThickness="1.15" StrokeLineJoin="Round"/>
+                            </Canvas>
+                        </Border>
+                    </Border>
+                    <Border Canvas.Left="26" Canvas.Top="4" Width="28" Height="36" CornerRadius="4" Background="#0C0C10" BorderBrush="#30FFFFFF" BorderThickness="1.25">
+                        <Border.RenderTransform>
+                            <RotateTransform Angle="-2" CenterX="14" CenterY="18"/>
+                        </Border.RenderTransform>
+                        <Path Data="M17,0 V7 H24" Stroke="#24FFFFFF" StrokeThickness="1.1" StrokeLineJoin="Round" Margin="0,2,2,0" HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                    </Border>
+                    <Path Canvas.Left="43" Canvas.Top="12" Width="32" Height="28" Stretch="Uniform"
+                          Fill="#0E0E13" Stroke="#2EFFFFFF" StrokeThickness="1.25" StrokeLineJoin="Round"
+                          Data="M20,20 A2,2 0 0,0 22,18 V8 A2,2 0 0,0 20,6 H12.1 A2,2 0 0,1 10.4,5.1 L9.6,3.9 A2,2 0 0,0 7.9,3 H4 A2,2 0 0,0 2,5 V18 A2,2 0 0,0 4,20 Z">
+                        <Path.RenderTransform>
+                            <RotateTransform Angle="10" CenterX="16" CenterY="14"/>
+                        </Path.RenderTransform>
+                    </Path>
+                </Canvas>
                 <StackPanel VerticalAlignment="Center">
+                    <Path Width="17" Height="17" Stretch="Uniform" HorizontalAlignment="Left" Margin="0,0,0,7"
+                          Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          Data="{StaticResource Lucide_Download}"/>
                     <TextBlock x:Name="DropTitleText" Text="Drop files here" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSection}"/>
                     <TextBlock x:Name="DropSubText" Text="They wait here until you need them" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeBase}" Margin="0,2,0,0"/>
                 </StackPanel>

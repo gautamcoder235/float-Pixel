@@ -8,42 +8,105 @@
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0,22,0">
-            <Button x:Name="CallsMicCircleBtn" Width="76" Height="76" Style="{StaticResource CircleActionBtnStyle}" Background="{StaticResource MicCircleBgBrush}" Click="MicBtn_Click">
-                <Path x:Name="CallsMicIcon" Width="28" Height="28" Stretch="Uniform" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource Lucide_Mic}"/>
+        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="6,0,18,0">
+            <Button x:Name="CallsMicCircleBtn" AutomationProperties.Name="Toggle microphone mute" Width="68" Height="68" Style="{StaticResource CircleActionBtnStyle}" Background="{StaticResource MicCircleBgBrush}" Click="MicBtn_Click">
+                <Path x:Name="CallsMicIcon" Width="26" Height="26" Stretch="Uniform" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource Lucide_Mic}"/>
             </Button>
-            <TextBlock x:Name="CallsMicLabel" Text="Mic on" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeMd}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+            <TextBlock x:Name="CallsMicLabel" Text="Mic on" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeMd}" HorizontalAlignment="Center" Margin="0,7,0,0"/>
             <TextBlock x:Name="CallsMicHint" Text="Click to mute" Foreground="{StaticResource TextSubtleBrush}" FontSize="{StaticResource FontSizeSm}" HorizontalAlignment="Center"/>
         </StackPanel>
 
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-            <TextBlock x:Name="CallsTitleText" Text="Ready for calls" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeTitle}"/>
-            <TextBlock x:Name="CallsSubText" Text="Test your mic and speaker before you join." Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeBase}" Margin="0,2,0,12"/>
+            <!-- Idle / Pre-call Mode (no active Discord voice channel) -->
+            <StackPanel x:Name="IdleCallSection">
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="CallsTitleText" Text="Ready for calls" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeTitle}"/>
+                        <TextBlock x:Name="CallsSubText" Text="Test your mic and speaker before you join." Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeBase}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <Button x:Name="DiscordConnectBtn" Grid.Column="1" AutomationProperties.Name="Connect Discord" Style="{StaticResource PillBtnStyle}" Margin="8,0,0,0" Padding="10,5" VerticalAlignment="Center" Click="DiscordConnectBtn_Click">
+                        <TextBlock x:Name="DiscordConnectBtnText" Text="Discord" FontSize="{StaticResource FontSizeSm}" FontWeight="SemiBold"/>
+                    </Button>
+                </Grid>
 
-            <Grid Margin="0,0,0,8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <ComboBox x:Name="CallsOutputCombo" Height="30"/>
-                <Button x:Name="TestSpeakerBtn" Grid.Column="1" Content="Test" Style="{StaticResource PillBtnStyle}" Margin="8,0,0,0" Click="TestSpeakerBtn_Click"/>
-            </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="CallsOutputCombo" AutomationProperties.Name="Speaker device" Height="30"/>
+                    <Button x:Name="TestSpeakerBtn" AutomationProperties.Name="Test speaker" Grid.Column="1" Content="Test" Style="{StaticResource PillBtnStyle}" Margin="8,0,0,0" Click="TestSpeakerBtn_Click"/>
+                </Grid>
 
-            <Grid Margin="0,0,0,10">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <ComboBox x:Name="CallsInputCombo" Height="30"/>
-                <Button x:Name="TestMicBtn" Grid.Column="1" Content="Test" Style="{StaticResource PillBtnStyle}" Margin="8,0,0,0" Click="TestMicBtn_Click"/>
-            </Grid>
+                <Grid Margin="0,0,0,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="CallsInputCombo" AutomationProperties.Name="Microphone device" Height="30"/>
+                    <Button x:Name="TestMicBtn" AutomationProperties.Name="Test microphone" Grid.Column="1" Content="Test" Style="{StaticResource PillBtnStyle}" Margin="8,0,0,0" Click="TestMicBtn_Click"/>
+                </Grid>
 
-            <Button Style="{StaticResource PillBtnStyle}" HorizontalAlignment="Left" Click="CheckCameraBtn_Click">
-                <StackPanel Orientation="Horizontal">
-                    <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Camera}"/>
-                    <TextBlock x:Name="CheckCameraText" Text="Check camera" VerticalAlignment="Center"/>
+                <Button AutomationProperties.Name="Check camera" Style="{StaticResource PillBtnStyle}" HorizontalAlignment="Left" Click="CheckCameraBtn_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Margin="0,0,6,0" Data="{StaticResource Lucide_Camera}"/>
+                        <TextBlock x:Name="CheckCameraText" Text="Check camera" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Active Discord Voice Channel Card (OpenPixel IPC) -->
+            <StackPanel x:Name="DiscordVoiceSection" Visibility="Collapsed">
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource ActiveAccentBrush}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="DiscordChannelText" Text="Voice Channel" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeTitle}" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <TextBlock x:Name="DiscordGuildText" Text="Discord Voice" Foreground="{StaticResource TextMutedBrush}" FontSize="{StaticResource FontSizeSm}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <TextBlock x:Name="DiscordTimerText" Grid.Column="1" Text="00:00" Foreground="{DynamicResource ActiveAccentBrush}" FontFamily="{DynamicResource ActiveMonoFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeMd}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </Grid>
+
+                <ItemsControl x:Name="DiscordSpeakersList" MaxHeight="56" Margin="0,0,0,8">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <Button x:Name="DiscordMuteBtn" AutomationProperties.Name="Discord self mute" Style="{StaticResource PillBtnStyle}" Padding="9,4" Margin="0,0,6,0" Click="DiscordMuteBtn_Click"/>
+                    <Button x:Name="DiscordDeafenBtn" AutomationProperties.Name="Discord self deafen" Style="{StaticResource PillBtnStyle}" Padding="9,4" Margin="0,0,6,0" Click="DiscordDeafenBtn_Click"/>
+                    <Button x:Name="DiscordPttBtn" AutomationProperties.Name="Toggle Push to Talk or Voice Activity" Style="{StaticResource PillBtnStyle}" Padding="9,4" Margin="0,0,6,0" Click="DiscordPttBtn_Click"/>
+                    <Button x:Name="DiscordKrispBtn" AutomationProperties.Name="Toggle Krisp noise suppression" Style="{StaticResource PillBtnStyle}" Padding="9,4" Click="DiscordKrispBtn_Click"/>
                 </StackPanel>
-            </Button>
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="DiscordVolDownBtn" AutomationProperties.Name="Decrease Discord output volume" Content="-" Style="{StaticResource PillBtnStyle}" Padding="8,3" Click="DiscordVolDownBtn_Click"/>
+                        <TextBlock x:Name="DiscordVolLabel" Text="100%" Foreground="{StaticResource TextSecondaryBrush}" FontSize="{StaticResource FontSizeSm}" VerticalAlignment="Center" Margin="6,0"/>
+                        <Button x:Name="DiscordVolUpBtn" AutomationProperties.Name="Increase Discord output volume" Content="+" Style="{StaticResource PillBtnStyle}" Padding="8,3" Click="DiscordVolUpBtn_Click"/>
+                    </StackPanel>
+                    <Button x:Name="DiscordLeaveBtn" Grid.Column="2" AutomationProperties.Name="Leave voice channel" Style="{StaticResource PillBtnStyle}" Background="{StaticResource TileDangerBrush}" BorderThickness="0" Padding="11,4" Click="DiscordLeaveBtn_Click">
+                        <TextBlock x:Name="DiscordLeaveText" Text="Leave" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSm}"/>
+                    </Button>
+                </Grid>
+            </StackPanel>
         </StackPanel>
     </Grid>
 </UserControl>

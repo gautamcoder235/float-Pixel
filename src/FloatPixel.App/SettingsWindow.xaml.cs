@@ -1,16 +1,16 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using FloatPixel.Core.Entitlement;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Motion;
 using FloatPixel.Core.Scene;
+using FloatPixel.Core.Services;
 using FloatPixel.Core.Settings;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
@@ -29,20 +29,46 @@ public partial class SettingsWindow : Window
     private readonly Func<Task<string>>? _onConnectObs;
     private readonly Action<bool>? _onStartupToggle;
     private readonly Action? _onTestNotification;
+    private readonly Func<DiscordStateSnapshot>? _onGetDiscordState;
+    private readonly Action? _onConnectDiscord;
+    private readonly Action? _onDisconnectDiscord;
+
     private readonly DispatcherTimer _previewClockTimer;
     private readonly DispatcherTimer _previewHudTimer;
     private readonly SpringChannel _previewMorphSpring = new(0.0);
     private readonly SpringChannel _previewHudSpring = new(0.0);
+
     private string _activeCategory = "General";
-    private string _previewMode = "compact"; // compact | expanded | slim
+    private string _previewMode = "expanded"; // compact | expanded
+    private bool _previewModePinnedByUser;
     private bool _previewRenderActive;
     private bool _isLoading;
     private bool _isPreviewHovered;
+    private bool _previewIsPlaying = true;
+    private int _previewTrackIndex;
+    private double _previewProgress = 0.37;
+    private double _previewVolume = 0.70;
     private long _lastPreviewTicks;
     private double _previewVizPhase;
-    private StackPanel? _currentSectionCardPanel;
+
     private System.Windows.Controls.TextBox? _idleTextBox;
     private System.Windows.Controls.TextBox? _hoverTextBox;
+
+    private static readonly Brush SectionHeaderFgBrush = CreateFrozenBrush(0xFF, 0x72, 0x72, 0x7E);
+    private static readonly Brush SectionRuleBrush = CreateFrozenBrush(0x18, 0xFF, 0xFF, 0xFF);
+    private static readonly Brush RowHairlineBrush = CreateFrozenBrush(0x14, 0xFF, 0xFF, 0xFF);
+    private static readonly Brush RowSubtitleBrush = CreateFrozenBrush(0xFF, 0x8A, 0x8A, 0x96);
+    private static readonly Brush SegmentShellBgBrush = CreateFrozenBrush(0xFF, 0x0F, 0x0F, 0x13);
+    private static readonly Brush SegmentShellBorderBrush = CreateFrozenBrush(0xFF, 0x2A, 0x2A, 0x32);
+    private static readonly Brush SidebarMutedBrush = CreateFrozenBrush(0xFF, 0x8A, 0x8A, 0x96);
+    private static readonly Brush SidebarActiveBrush = CreateFrozenBrush(0xFF, 0xFF, 0xFF, 0xFF);
+
+    private static readonly (string Title, string Artist, int DurationSec)[] PreviewTracks =
+    [
+        ("Lanterns for Tuesday", "Oren Talvik", 228),
+        ("Paper Planes at Dusk", "Nora Lindqvist", 252),
+        ("Glass Harbor", "Soren Lind", 205)
+    ];
 
     private static readonly string[] Categories =
     [
@@ -58,7 +84,10 @@ public partial class SettingsWindow : Window
         Func<Task<string>>? onConnectObs = null,
         Action<bool>? onStartupToggle = null,
         string? initialCategory = null,
-        Action? onTestNotification = null)
+        Action? onTestNotification = null,
+        Func<DiscordStateSnapshot>? onGetDiscordState = null,
+        Action? onConnectDiscord = null,
+        Action? onDisconnectDiscord = null)
     {
         InitializeComponent();
         _settings = settings;
@@ -67,6 +96,9 @@ public partial class SettingsWindow : Window
         _onConnectObs = onConnectObs;
         _onStartupToggle = onStartupToggle;
         _onTestNotification = onTestNotification;
+        _onGetDiscordState = onGetDiscordState;
+        _onConnectDiscord = onConnectDiscord;
+        _onDisconnectDiscord = onDisconnectDiscord;
 
         if (!string.IsNullOrWhiteSpace(initialCategory) &&
             Categories.Contains(initialCategory, StringComparer.Ordinal))
@@ -74,17 +106,40 @@ public partial class SettingsWindow : Window
             _activeCategory = initialCategory;
         }
 
+        _previewMode = string.Equals(_activeCategory, "Island", StringComparison.Ordinal) ? "compact" : "expanded";
+
         Title = _loc.T("Float Pixel settings");
+        PreviewProgressHit.SizeChanged += (_, _) => UpdatePreviewTrackVisuals();
+        PreviewVolumeHit.SizeChanged += (_, _) => UpdatePreviewTrackVisuals();
+
         BuildSidebar();
         RenderCategory(_activeCategory);
         LoadControlsFromSettings();
+        UpdatePreviewTrackVisuals();
         UpdateLivePreview(snapMorph: true);
 
         _previewClockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _previewClockTimer.Tick += (_, _) => UpdatePreviewClockAndViz();
+        _previewClockTimer.Tick += (_, _) =>
+        {
+            if (_previewIsPlaying && _previewMode == "expanded")
+            {
+                int dur = PreviewTracks[_previewTrackIndex].DurationSec;
+                _previewProgress += 1.0 / dur;
+                if (_previewProgress >= 1.0)
+                {
+                    _previewProgress = 0.0;
+                    _previewTrackIndex = (_previewTrackIndex + 1) % PreviewTracks.Length;
+                }
+                UpdatePreviewTrackVisuals();
+            }
+            UpdatePreviewClockAndViz();
+        };
         _previewClockTimer.Start();
 
-        _previewHudTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.NotifyDurationMs, 1200, 6000)) };
+        _previewHudTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.NotifyDurationMs, 1200, 6000))
+        };
         _previewHudTimer.Tick += (_, _) =>
         {
             _previewHudTimer.Stop();
@@ -121,9 +176,35 @@ public partial class SettingsWindow : Window
         RenderCategory(category);
     }
 
+    public void RefreshDiscordUi()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.BeginInvoke(RefreshDiscordUi);
+            return;
+        }
+
+        if (string.Equals(_activeCategory, "Calls", StringComparison.Ordinal))
+        {
+            RenderCategory("Calls");
+        }
+    }
+
+    private static Brush CreateFrozenBrush(byte a, byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromArgb(a, r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
     private static Brush ResBrush(string key) => (Brush)System.Windows.Application.Current.FindResource(key);
 
     private static CornerRadius ResCornerRadius(string key) => (CornerRadius)System.Windows.Application.Current.FindResource(key);
+
+    private Style LocalStyle(string key) => (Style)FindResource(key);
+
+    private static bool IsAuroraCategory(string category) =>
+        category is "Accessibility" or "Appearance" or "Island";
 
     private static string GetCategoryIconKey(string category) => category switch
     {
@@ -145,6 +226,8 @@ public partial class SettingsWindow : Window
         _ => "Lucide_Settings"
     };
 
+    private void CloseWindowBtn_Click(object sender, RoutedEventArgs e) => Close();
+
     private void BuildSidebar()
     {
         bool prevLoading = _isLoading;
@@ -153,9 +236,6 @@ public partial class SettingsWindow : Window
         {
             SidebarList.Items.Clear();
             var query = SearchBox?.Text?.Trim() ?? string.Empty;
-
-            var activeFg = ResBrush("TextPrimaryBrush");
-            var mutedFg = ResBrush("TextMutedBrush");
             var iconStyle = (Style)System.Windows.Application.Current.FindResource("LucideIconStyle");
 
             ListBoxItem? selectedItem = null;
@@ -178,9 +258,9 @@ public partial class SettingsWindow : Window
                 var icon = new Path
                 {
                     Style = iconStyle,
-                    Width = 14,
-                    Height = 14,
-                    Stroke = active ? activeFg : mutedFg,
+                    Width = 15,
+                    Height = 15,
+                    Stroke = active ? SidebarActiveBrush : SidebarMutedBrush,
                     Data = TryFindResource(GetCategoryIconKey(cat)) as Geometry
                            ?? System.Windows.Application.Current.TryFindResource(GetCategoryIconKey(cat)) as Geometry,
                     VerticalAlignment = VerticalAlignment.Center
@@ -192,8 +272,8 @@ public partial class SettingsWindow : Window
                     Text = translated,
                     FontSize = 13,
                     FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal,
-                    Foreground = active ? activeFg : mutedFg,
-                    Margin = new Thickness(10, 0, 0, 0),
+                    Foreground = active ? SidebarActiveBrush : SidebarMutedBrush,
+                    Margin = new Thickness(11, 0, 0, 0),
                     VerticalAlignment = VerticalAlignment.Center,
                     TextTrimming = TextTrimming.CharacterEllipsis
                 };
@@ -287,9 +367,19 @@ public partial class SettingsWindow : Window
         try
         {
             ContentHost.Children.Clear();
-            _currentSectionCardPanel = null;
             _idleTextBox = null;
             _hoverTextBox = null;
+
+            bool showAurora = IsAuroraCategory(category);
+            AuroraPreviewCard.Visibility = showAurora ? Visibility.Visible : Visibility.Collapsed;
+
+            HeroEyebrowText.Text = _loc.T("SETTINGS").ToUpperInvariant();
+            HeroTitleText.Text = _loc.T(category);
+
+            if (showAurora && !_previewModePinnedByUser)
+            {
+                _previewMode = string.Equals(category, "Island", StringComparison.Ordinal) ? "compact" : "expanded";
+            }
 
             switch (category)
             {
@@ -318,6 +408,10 @@ public partial class SettingsWindow : Window
         }
 
         LoadControlsFromSettings();
+        if (IsAuroraCategory(category))
+        {
+            UpdateLivePreview(snapMorph: true);
+        }
     }
 
     private void RenderGeneral()
@@ -363,9 +457,9 @@ public partial class SettingsWindow : Window
     {
         AddSectionHeader(_loc.T("Appearance").ToUpperInvariant());
         AddSegmentedRow(_loc.T("Shape"), _loc.T("Island or Notch along the top edge."), ["Island", "Notch"], _settings.Shape, v => { _settings.Shape = v; SaveAndNotify(); });
-        AddSliderRow(_loc.T("Size"), _loc.T("The pill, the card and its text scale together."), 75, 150, _settings.Size, v => { _settings.Size = v; SaveAndNotify(); });
-        AddSliderRow(_loc.T("Open size"), _loc.T("How big the island grows when it opens."), 75, 150, _settings.OpenSize, v => { _settings.OpenSize = v; SaveAndNotify(); });
-        AddSliderRow(_loc.T("Corners"), _loc.T("Roundness of the compact pill and expanded card."), 0, 100, _settings.CornerRoundness, v => { _settings.CornerRoundness = v; SaveAndNotify(); });
+        AddSliderRow(_loc.T("Size"), _loc.T("The pill, the card and its text scale together."), 75, 150, _settings.Size, v => { _settings.Size = v; SaveAndNotify(); }, formatValue: v => $"{v}%");
+        AddSliderRow(_loc.T("Open size"), _loc.T("How big the island grows when it opens."), 75, 150, _settings.OpenSize, v => { _settings.OpenSize = v; SaveAndNotify(); }, formatValue: v => $"{v}%");
+        AddSliderRow(_loc.T("Corners"), _loc.T("Roundness of the compact pill and expanded card."), 0, 100, _settings.CornerRoundness, v => { _settings.CornerRoundness = v; SaveAndNotify(); }, formatValue: v => $"{v}%");
         AddDropdownRow(_loc.T("When resting, show"), _loc.T("What appears on the compact pill when nothing is playing."), ["empty", "clock", "weather", "stats", "battery"], _settings.IdleShows, v => { _settings.IdleShows = v; SaveAndNotify(); });
 
         _idleTextBox = AddTextInputRow(
@@ -404,7 +498,7 @@ public partial class SettingsWindow : Window
 
         AddDropdownRow(_loc.T("Font"), _loc.T("Typeface from recovered package assets."), ["geist", "inter", "manrope", "notosans", "nunito", "roboto", "quicksand"], _settings.Font, v => { _settings.Font = v; SaveAndNotify(); });
         AddSegmentedRow(_loc.T("Surface"), _loc.T("Choose the island surface tone."), ["black", "glass", "graphite"], _settings.Surface, v => { _settings.Surface = v; SaveAndNotify(); });
-        AddSliderRow(_loc.T("Glass opacity"), _loc.T("Translucency when Surface is set to glass."), 10, 95, _settings.GlassBlur, v => { _settings.GlassBlur = v; SaveAndNotify(); });
+        AddSliderRow(_loc.T("Glass opacity"), _loc.T("Translucency when Surface is set to glass."), 10, 95, _settings.GlassBlur, v => { _settings.GlassBlur = v; SaveAndNotify(); }, formatValue: v => $"{v}%");
         AddAccentSwatchRow(_loc.T("Accent"), _loc.T("Accent indicator color for active tabs and progress."), _settings.Accent, v => { _settings.Accent = v; SaveAndNotify(); });
         AddSegmentedRow(_loc.T("Visualizer"), _loc.T("Compact pill audio visualizer style."), ["pixels", "off"], _settings.Visualizer, v => { _settings.Visualizer = v; SaveAndNotify(); });
     }
@@ -413,8 +507,8 @@ public partial class SettingsWindow : Window
     {
         AddSectionHeader(_loc.T("Island").ToUpperInvariant());
         AddSegmentedRow(_loc.T("Position"), _loc.T("Horizontal alignment along the top of your screen."), ["Left", "Center", "Right"], _settings.Position, v => { _settings.Position = v; SaveAndNotify(); });
-        AddSliderRow(_loc.T("Top gap"), _loc.T("Distance from the top screen edge (dip)."), 0, 32, _settings.TopGapDip, v => { _settings.TopGapDip = v; SaveAndNotify(); });
-        AddSliderRow(_loc.T("Open delay"), _loc.T("How long the cursor rests before opening the island (ms)."), 50, 600, _settings.HoverDelayMs, v => { _settings.HoverDelayMs = v; SaveAndNotify(); });
+        AddSliderRow(_loc.T("Top gap"), _loc.T("Distance from the top screen edge (dip)."), 0, 32, _settings.TopGapDip, v => { _settings.TopGapDip = v; SaveAndNotify(); }, formatValue: v => $"{v} px");
+        AddSliderRow(_loc.T("Open delay"), _loc.T("How long the cursor rests before opening the island (ms)."), 50, 600, _settings.HoverDelayMs, v => { _settings.HoverDelayMs = v; SaveAndNotify(); }, formatValue: v => $"{v} ms");
         AddToggleRow(_loc.T("All monitors"), _loc.T("Follow your active cursor across multiple displays while resting."), _settings.AllMonitors, v => { _settings.AllMonitors = v; SaveAndNotify(); });
         AddInfoRow(_loc.T("Always on top"), _loc.T("Keep the island floating above normal windows."));
     }
@@ -450,346 +544,52 @@ public partial class SettingsWindow : Window
         AddSliderRow(_loc.T("Notification time"), _loc.T("How long a new notification shows on the closed island before it goes."), 1200, 6000, _settings.NotifyDurationMs, v => { _settings.NotifyDurationMs = v; SaveAndNotify(); }, tickFrequency: 200, formatValue: v => $"{v / 1000.0:0.0}s");
         AddSliderRow(_loc.T("History limit"), _loc.T("Maximum number of notifications retained in the Notifications panel."), 10, 100, _settings.NotifyMaxCount, v => { _settings.NotifyMaxCount = v; SaveAndNotify(); }, tickFrequency: 5);
 
-        var testRow = CreateSettingRowGrid(_loc.T("Test notification"), _loc.T("Preview a notification banner on the island HUD and in the Notifications panel."));
-        var testBtn = new System.Windows.Controls.Button
-        {
-            Content = _loc.T("Test notification"),
-            Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        testBtn.Click += (_, _) =>
-        {
-            _onTestNotification?.Invoke();
-            TriggerPreviewNotificationHud();
-        };
-        Grid.SetColumn(testBtn, 1);
-        testRow.Children.Add(testBtn);
-        AddSettingRow(testRow);
+        AddActionRow(
+            _loc.T("Test notification"),
+            _loc.T("Preview a notification banner on the island HUD and in the Notifications panel."),
+            _loc.T("Test notification"),
+            () =>
+            {
+                _onTestNotification?.Invoke();
+                TriggerPreviewNotificationHud();
+            });
     }
 
-    private void RenderWidgets()
-    {
-        AddSectionHeader(_loc.T("Widgets").ToUpperInvariant());
-        AddToggleRow(_loc.T("Date"), _loc.T("Show the 7-day calendar strip."), _settings.ShowDateWidget, v => { _settings.ShowDateWidget = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Focus timer"), _loc.T("A Pomodoro timer you start on the island"), _settings.ShowTimerWidget, v => { _settings.ShowTimerWidget = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Weather"), _loc.T("Live local weather via Open-Meteo."), _settings.ShowWeatherWidget, v => { _settings.ShowWeatherWidget = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Stats"), _loc.T("Live CPU, GPU, RAM, and network sparklines."), _settings.ShowStatsWidget, v => { _settings.ShowStatsWidget = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Fahrenheit"), _loc.T("Show temperatures in °F instead of °C."), _settings.WeatherFahrenheit, v => { _settings.WeatherFahrenheit = v; SaveAndNotify(); });
-        AddDateTimeSettingsSection();
-        AddSliderRow(_loc.T("Focus minutes"), _loc.T("Pomodoro focus length."), 5, 90, _settings.FocusMinutes, v => { _settings.FocusMinutes = v; SaveAndNotify(); });
-        AddSliderRow(_loc.T("Break minutes"), _loc.T("Pomodoro break length."), 1, 30, _settings.BreakMinutes, v => { _settings.BreakMinutes = v; SaveAndNotify(); });
-        AddTextInputRow(_loc.T("Note"), _loc.T("Quick note displayed on the Widgets card."), _settings.NoteText, _loc.T("Done"), val =>
-        {
-            _settings.NoteText = val;
-            SaveAndNotify();
-        });
-    }
-
-    private void RenderWallpaper()
-    {
-        AddSectionHeader(_loc.T("Wallpaper").ToUpperInvariant());
-        AddToggleRow(_loc.T("Live wallpaper"), _loc.T("Play a live wallpaper"), _settings.WallpaperEnabled, v => { _settings.WallpaperEnabled = v; SaveAndNotify(); });
-
-        var pickerGrid = CreateSettingRowGrid(
-            _loc.T("Video"),
-            string.IsNullOrWhiteSpace(_settings.WallpaperPath)
-                ? _loc.T("Choose a video for the live wallpaper")
-                : _settings.WallpaperPath);
-
-        var btnBar = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var chooseBtn = new System.Windows.Controls.Button
-        {
-            Content = _loc.T("Choose a video…"),
-            Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
-            Margin = new Thickness(0, 0, 6, 0)
-        };
-        chooseBtn.Click += (_, _) =>
-        {
-            var dlg = new Microsoft.Win32.OpenFileDialog
-            {
-                Title = _loc.T("Choose a video for the live wallpaper"),
-                Filter = "Video files|*.mp4;*.webm;*.mov;*.mkv;*.wmv;*.avi|All files|*.*"
-            };
-            if (dlg.ShowDialog() == true)
-            {
-                _settings.WallpaperPath = dlg.FileName;
-                _settings.WallpaperEnabled = true;
-                SaveAndNotify();
-                RenderCategory(_activeCategory);
-            }
-        };
-        btnBar.Children.Add(chooseBtn);
-
-        if (!string.IsNullOrWhiteSpace(_settings.WallpaperPath))
-        {
-            var clearBtn = new System.Windows.Controls.Button
-            {
-                Content = _loc.T("Clear"),
-                Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle")
-            };
-            clearBtn.Click += (_, _) =>
-            {
-                _settings.WallpaperPath = string.Empty;
-                _settings.WallpaperEnabled = false;
-                SaveAndNotify();
-                RenderCategory(_activeCategory);
-            };
-            btnBar.Children.Add(clearBtn);
-        }
-
-        Grid.SetColumn(btnBar, 1);
-        pickerGrid.Children.Add(btnBar);
-        AddSettingRow(pickerGrid);
-
-        AddSliderRow(_loc.T("Volume"), _loc.T("Audio volume for the live wallpaper (0 = muted)."), 0, 100, _settings.WallpaperVolume, v => { _settings.WallpaperVolume = v; SaveAndNotify(); });
-        AddSliderRow("Dim", _loc.T("Darkness overlay over the live wallpaper (%)."), 0, 90, _settings.WallpaperDim, v => { _settings.WallpaperDim = v; SaveAndNotify(); });
-    }
-
-    private void RenderCalls()
-    {
-        AddSectionHeader(_loc.T("Calls").ToUpperInvariant());
-        AddToggleRow(_loc.T("Privacy indicator"), _loc.T("Show a live dot when your camera or microphone is active."), _settings.PrivacyIndicator, v => { _settings.PrivacyIndicator = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Call tab"), _loc.T("Test your mic and speaker before you join."), _settings.ShowCallActivity, v => { _settings.ShowCallActivity = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Check camera"), _loc.T("Enable quick camera verification in Calls."), _settings.CameraEnabled, v => { _settings.CameraEnabled = v; SaveAndNotify(); });
-    }
-
-    private void RenderStreaming()
-    {
-        AddSectionHeader(_loc.T("Streaming").ToUpperInvariant());
-        AddToggleRow(_loc.T("Hide from screenshots and recordings"), _loc.T("You still see the island; screenshots, screen recordings, streams and screen sharing do not."), _settings.HideFromCaptures, v => { _settings.HideFromCaptures = v; SaveAndNotify(); });
-
-        AddSectionHeader(_loc.T("OBS Studio").ToUpperInvariant());
-        AddToggleRow(_loc.T("Connect to OBS"), _loc.T("In OBS, open Tools > WebSocket Server Settings and tick Enable WebSocket server. Nothing else is needed."), _settings.ObsEnabled, v => { _settings.ObsEnabled = v; SaveAndNotify(); });
-        AddTextInputRow("OBS Port", _loc.T("Default OBS WebSocket v5 port is 4455."), _settings.ObsPort.ToString(), _loc.T("Done"), val =>
-        {
-            if (int.TryParse(val, out int port) && port is >= 1 and <= 65535)
-            {
-                _settings.ObsPort = port;
-                SaveAndNotify();
-            }
-        }, inputWidth: 90);
-
-        if (_onConnectObs is not null)
-        {
-            var obsRow = CreateSettingRowGrid(_loc.T("Connect OBS…"), _loc.T("Test the local OBS WebSocket v5 connection now."));
-            var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var statusLbl = new TextBlock
-            {
-                Text = string.Empty,
-                Foreground = ResBrush("TextMutedBrush"),
-                FontSize = 11.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0),
-                MaxWidth = 220,
-                TextTrimming = TextTrimming.CharacterEllipsis
-            };
-            var testBtn = new System.Windows.Controls.Button
-            {
-                Content = _loc.T("Connect OBS…"),
-                Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle")
-            };
-            testBtn.Click += async (_, _) =>
-            {
-                testBtn.IsEnabled = false;
-                statusLbl.Text = _loc.T("OBS: waiting for OBS…");
-                var msg = await _onConnectObs();
-                statusLbl.Text = msg;
-                testBtn.IsEnabled = true;
-            };
-            right.Children.Add(statusLbl);
-            right.Children.Add(testBtn);
-            Grid.SetColumn(right, 1);
-            obsRow.Children.Add(right);
-            AddSettingRow(obsRow);
-        }
-
-        AddSectionHeader(_loc.T("Chat").ToUpperInvariant());
-        AddToggleRow(_loc.T("Chat"), _loc.T("Show the live stream chat tab on the island."), _settings.ChatEnabled, v => { _settings.ChatEnabled = v; SaveAndNotify(); });
-        AddTextInputRow(_loc.T("Twitch channel"), _loc.T("Enter your Twitch channel name for anonymous read-only IRC chat."), _settings.TwitchChannel, _loc.T("Done"), val =>
-        {
-            _settings.TwitchChannel = val.Trim();
-            SaveAndNotify();
-        });
-        AddTextInputRow(_loc.T("YouTube channel"), _loc.T("Optional YouTube handle or channel reference."), _settings.YouTubeChannel, _loc.T("Done"), val =>
-        {
-            _settings.YouTubeChannel = val.Trim();
-            SaveAndNotify();
-        });
-        AddToggleRow(_loc.T("Lyrics"), _loc.T("Fetch synced and plain lyrics automatically via LRCLIB."), _settings.LyricsEnabled, v => { _settings.LyricsEnabled = v; SaveAndNotify(); });
-        AddSliderRow("Deck companion port", "Local HTTP port for Float Pixel Deck.", 1024, 65000, _settings.NotifyPort, v => { _settings.NotifyPort = v; SaveAndNotify(); });
-    }
-
-    private void RenderGaming()
-    {
-        AddSectionHeader(_loc.T("Gaming").ToUpperInvariant());
-        AddToggleRow(_loc.T("Gamer overlay in fullscreen games"), _loc.T("In a game the island becomes a slim strip with your FPS, CPU and GPU, or hides completely. Your mouse stays in the game."), _settings.GamerOverlay, v => { _settings.GamerOverlay = v; SaveAndNotify(); });
-        AddSegmentedRow(_loc.T("Position"), _loc.T("Corner or center placement of the telemetry strip."), ["TopLeft", "TopCenter", "TopRight"], _settings.StripPosition, v => { _settings.StripPosition = v; SaveAndNotify(); });
-        AddSliderRow("Strip opacity", _loc.T("Transparency of the gaming telemetry strip (%)."), 20, 100, _settings.StripOpacity, v => { _settings.StripOpacity = v; SaveAndNotify(); });
-
-        AddSectionHeader(_loc.T("What the overlay shows").ToUpperInvariant());
-        AddToggleRow("FPS", _loc.T("Show FPS counter pill on the game strip."), _settings.OverlayFps, v => { _settings.OverlayFps = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Frametime graph"), _loc.T("Show frame pacing in milliseconds."), _settings.OverlayFrametime, v => { _settings.OverlayFrametime = v; SaveAndNotify(); });
-        AddToggleRow("CPU", _loc.T("Show live CPU usage in Widgets and compact strip."), _settings.OverlayCpu, v => { _settings.OverlayCpu = v; SaveAndNotify(); });
-        AddToggleRow("GPU", _loc.T("Show live GPU Engine utilization."), _settings.OverlayGpu, v => { _settings.OverlayGpu = v; SaveAndNotify(); });
-        AddToggleRow("RAM", _loc.T("Show memory percentage and GB usage."), _settings.OverlayRam, v => { _settings.OverlayRam = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Network"), _loc.T("Show download speed pill on the game strip."), _settings.OverlayNetwork, v => { _settings.OverlayNetwork = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Upload"), _loc.T("Show upload speed pill on the game strip."), _settings.OverlayUpload, v => { _settings.OverlayUpload = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Clock"), _loc.T("Show time on the game strip."), _settings.OverlayClock, v => { _settings.OverlayClock = v; SaveAndNotify(); });
-        AddToggleRow(_loc.T("Network speed in bits"), _loc.T("Show Mbps/Kbps instead of MB/s and KB/s."), _settings.NetworkInBits, v => { _settings.NetworkInBits = v; SaveAndNotify(); });
-    }
-
-    private void RenderAgents()
-    {
-        AddSectionHeader(_loc.T("AI agents").ToUpperInvariant());
-        AddToggleRow(_loc.T("Show AI agents"), _loc.T("Detect active Antigravity, Claude, Codex, and Cursor sessions."), _settings.AgentsEnabled, v => { _settings.AgentsEnabled = v; SaveAndNotify(); });
-        AddToggleRow("Notify on completion", _loc.T("Post an island notification when an AI agent finishes."), _settings.AgentsNotifyDone, v => { _settings.AgentsNotifyDone = v; SaveAndNotify(); });
-    }
-
-    private void RenderTools()
-    {
-        AddSectionHeader(_loc.T("Tools").ToUpperInvariant());
-        AddToggleRow(_loc.T("Time left"), _loc.T("Windows' estimate under the percentage in the battery HUD."), _settings.BatteryEstimate, v => { _settings.BatteryEstimate = v; SaveAndNotify(); });
-
-        AddTextInputRow(_loc.T("Note"), _loc.T("Persistent quick note synced with the Widgets panel."), _settings.NoteText, _loc.T("Done"), val =>
-        {
-            _settings.NoteText = val;
-            SaveAndNotify();
-        });
-
-        AddSectionHeader(_loc.T("Snippets").ToUpperInvariant());
-        var addRow = CreateSettingRowGrid(_loc.T("Snippets"), _loc.T("Bookmark a text card, or add snippets in Settings."));
-        var addControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var snippetBox = CreateStyledTextBox(string.Empty, 190);
-        var addBtn = new System.Windows.Controls.Button
-        {
-            Content = _loc.T("Add"),
-            Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
-            Margin = new Thickness(8, 0, 0, 0)
-        };
-        addBtn.Click += (_, _) =>
-        {
-            var text = snippetBox.Text?.Trim() ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(text)) return;
-            if (!_settings.Snippets.Any(s => string.Equals(s?.Trim(), text, StringComparison.Ordinal)))
-            {
-                _settings.Snippets.Add(text);
-                SaveAndNotify();
-                RenderCategory(_activeCategory);
-            }
-        };
-        addControls.Children.Add(snippetBox);
-        addControls.Children.Add(addBtn);
-        Grid.SetColumn(addControls, 1);
-        addRow.Children.Add(addControls);
-        AddSettingRow(addRow);
-
-        if (_settings.Snippets.Count == 0)
-        {
-            AddInfoRow(_loc.T("No snippets yet"), _loc.T("Bookmark a text card, or add snippets in Settings."));
-        }
-        else
-        {
-            foreach (var snippet in _settings.Snippets.ToList())
-            {
-                var row = new Grid();
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                row.Children.Add(new TextBlock
-                {
-                    Text = snippet,
-                    Foreground = ResBrush("TextSecondaryBrush"),
-                    FontSize = 12.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 12, 0)
-                });
-
-                var removeBtn = new System.Windows.Controls.Button
-                {
-                    Content = _loc.T("Remove"),
-                    Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle")
-                };
-                var captured = snippet;
-                removeBtn.Click += (_, _) =>
-                {
-                    _settings.Snippets.Remove(captured);
-                    SaveAndNotify();
-                    RenderCategory(_activeCategory);
-                };
-                Grid.SetColumn(removeBtn, 1);
-                row.Children.Add(removeBtn);
-                AddSettingRow(row);
-            }
-        }
-
-        AddSectionHeader("STORAGE");
-        AddInfoRow("AppData", SettingsStore.AppDataDirectory);
-        var openBtn = new System.Windows.Controls.Button
-        {
-            Content = _loc.T("Open file location"),
-            Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-            Margin = new Thickness(0, 6, 0, 0)
-        };
-        openBtn.Click += (_, _) =>
-        {
-            Directory.CreateDirectory(SettingsStore.AppDataDirectory);
-            Process.Start(new ProcessStartInfo("explorer.exe", SettingsStore.AppDataDirectory) { UseShellExecute = true });
-        };
-        ContentHost.Children.Add(openBtn);
-        _currentSectionCardPanel = null;
-    }
-
-    private void RenderKeys()
-    {
-        AddSectionHeader(_loc.T("Keys").ToUpperInvariant());
-        AddInfoRow(_loc.T("Open or close the island"), "Ctrl + Alt + N");
-        AddInfoRow(_loc.T("Shelf"), _loc.T("Drop files here"));
-        AddInfoRow(_loc.T("Note"), "Ctrl + Enter (Save) · Esc (Cancel)");
-    }
-
-    private void RenderAbout()
-    {
-        AddSectionHeader(_loc.T("About").ToUpperInvariant());
-        var card = new Border
-        {
-            Background = ResBrush("FreeBadgeBgBrush"),
-            BorderBrush = ResBrush("FreeBadgeBorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = ResCornerRadius("RadiusCard"),
-            Padding = new Thickness(16),
-            Margin = new Thickness(0, 2, 0, 12)
-        };
-        var sp = new StackPanel();
-        sp.Children.Add(new TextBlock { Text = FreeEditionEntitlement.Instance.EditionName, FontSize = 15, FontWeight = FontWeights.SemiBold, Foreground = ResBrush("ClipboardImageAccentBrush") });
-        sp.Children.Add(new TextBlock { Text = "All features permanently unlocked. Zero subscriptions, zero trials, zero Store license checks.", FontSize = 12.5, Foreground = ResBrush("FreeBadgeTextBrush"), Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap });
-        card.Child = sp;
-        ContentHost.Children.Add(card);
-        _currentSectionCardPanel = null;
-
-        AddInfoRow("Settings Storage", SettingsStore.SettingsPath);
-        var openBtn = new System.Windows.Controls.Button { Content = _loc.T("Open file location"), Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"), HorizontalAlignment = System.Windows.HorizontalAlignment.Left, Margin = new Thickness(0, 6, 0, 0) };
-        openBtn.Click += (_, _) =>
-        {
-            Directory.CreateDirectory(SettingsStore.AppDataDirectory);
-            Process.Start(new ProcessStartInfo("explorer.exe", SettingsStore.AppDataDirectory) { UseShellExecute = true });
-        };
-        ContentHost.Children.Add(openBtn);
-        _currentSectionCardPanel = null;
-    }
+    // ------------------------------------------------------------------
+    // Flat Hairline-Divided Row Engine
+    // ------------------------------------------------------------------
 
     private void AddSectionHeader(string text)
     {
-        ContentHost.Children.Add(new TextBlock
+        var panel = new StackPanel
+        {
+            Margin = new Thickness(0, ContentHost.Children.Count == 0 ? 4 : 18, 0, 4)
+        };
+        panel.Children.Add(new TextBlock
         {
             Text = text,
-            FontSize = 11,
+            FontSize = 10.5,
             FontWeight = FontWeights.SemiBold,
-            Foreground = ResBrush("TextSubtleBrush"),
-            Margin = new Thickness(4, 14, 0, 8)
+            Foreground = SectionHeaderFgBrush,
+            Margin = new Thickness(0, 0, 0, 8)
         });
-        _currentSectionCardPanel = null;
+        panel.Children.Add(new Border
+        {
+            Height = 1,
+            Background = SectionRuleBrush
+        });
+        ContentHost.Children.Add(panel);
+    }
+
+    private void AddSettingRow(UIElement child)
+    {
+        ContentHost.Children.Add(new Border
+        {
+            Padding = new Thickness(0, 15, 0, 15),
+            BorderBrush = RowHairlineBrush,
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Child = child
+        });
     }
 
     private void AddToggleRow(string title, string subtitle, bool initial, Action<bool> onChanged)
@@ -797,7 +597,7 @@ public partial class SettingsWindow : Window
         var grid = CreateSettingRowGrid(title, subtitle);
         var cb = new System.Windows.Controls.CheckBox
         {
-            Style = (Style)System.Windows.Application.Current.FindResource("PillToggleStyle"),
+            Style = LocalStyle("SettingsToggleSwitchStyle"),
             IsChecked = initial,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -866,7 +666,7 @@ public partial class SettingsWindow : Window
                     Style = circleStyle,
                     Width = 24,
                     Height = 24,
-                    Margin = new Thickness(4, 0, 0, 0),
+                    Margin = new Thickness(5, 0, 0, 0),
                     Background = dotBrush,
                     BorderBrush = active ? whiteBrush : new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
                     BorderThickness = new Thickness(active ? 2 : 1),
@@ -903,16 +703,16 @@ public partial class SettingsWindow : Window
         var grid = CreateSettingRowGrid(title, subtitle);
         var pill = new Border
         {
-            Background = ResBrush("SliderTrackBrush"),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x1C, 0xFF, 0xFF, 0xFF)),
+            Background = SegmentShellBgBrush,
+            BorderBrush = SegmentShellBorderBrush,
             BorderThickness = new Thickness(1),
-            CornerRadius = ResCornerRadius("RadiusPill"),
+            CornerRadius = new CornerRadius(16),
             Padding = new Thickness(3),
             VerticalAlignment = VerticalAlignment.Center
         };
         var sp = new StackPanel { Orientation = Orientation.Horizontal };
-        var pillStyle = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle");
-        var whitePillStyle = (Style)System.Windows.Application.Current.FindResource("WhitePillBtnStyle");
+        var normalStyle = LocalStyle("SettingsSegmentBtnStyle");
+        var activeStyle = LocalStyle("SettingsSegmentActiveBtnStyle");
 
         void Rebuild()
         {
@@ -923,26 +723,75 @@ public partial class SettingsWindow : Window
                 var b = new System.Windows.Controls.Button
                 {
                     Content = opt,
-                    Style = active ? whitePillStyle : pillStyle,
-                    Background = active ? ResBrush("WhitePillBgBrush") : Brushes.Transparent,
-                    Foreground = active ? ResBrush("TextInverseBrush") : ResBrush("TextMutedBrush"),
-                    BorderThickness = new Thickness(0),
-                    Padding = new Thickness(12, 5, 12, 5),
-                    FontSize = 12,
+                    Style = active ? activeStyle : normalStyle,
                     Margin = new Thickness(1, 0, 1, 0)
                 };
+                var captured = opt;
                 b.Click += (_, _) =>
                 {
                     if (_isLoading) return;
-                    current = opt;
-                    onChanged(opt);
+                    current = captured;
+                    onChanged(captured);
                     Rebuild();
                 };
                 sp.Children.Add(b);
             }
         }
+
         Rebuild();
         pill.Child = sp;
+        Grid.SetColumn(pill, 1);
+        grid.Children.Add(pill);
+        AddSettingRow(grid);
+    }
+
+    private void AddWrappedSegmentedRow(string title, string subtitle, string[] options, string current, Action<string> onChanged)
+    {
+        var grid = CreateSettingRowGrid(title, subtitle);
+        var pill = new Border
+        {
+            Background = SegmentShellBgBrush,
+            BorderBrush = SegmentShellBorderBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(3),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var wp = new WrapPanel
+        {
+            Orientation = Orientation.Horizontal,
+            MaxWidth = 316
+        };
+        var normalStyle = LocalStyle("SettingsSegmentBtnStyle");
+        var activeStyle = LocalStyle("SettingsSegmentActiveBtnStyle");
+
+        void Rebuild()
+        {
+            wp.Children.Clear();
+            foreach (var opt in options)
+            {
+                bool active = string.Equals(opt, current, StringComparison.OrdinalIgnoreCase);
+                var b = new System.Windows.Controls.Button
+                {
+                    Content = opt,
+                    Style = active ? activeStyle : normalStyle,
+                    Padding = new Thickness(10, 4, 10, 4),
+                    Margin = new Thickness(1)
+                };
+                var captured = opt;
+                b.Click += (_, _) =>
+                {
+                    if (_isLoading) return;
+                    current = captured;
+                    onChanged(captured);
+                    Rebuild();
+                };
+                wp.Children.Add(b);
+            }
+        }
+
+        Rebuild();
+        pill.Child = wp;
         Grid.SetColumn(pill, 1);
         grid.Children.Add(pill);
         AddSettingRow(grid);
@@ -957,17 +806,17 @@ public partial class SettingsWindow : Window
         var valTxt = new TextBlock
         {
             Text = Format(initialVal),
-            MinWidth = 44,
+            MinWidth = 46,
             TextAlignment = TextAlignment.Right,
             Foreground = ResBrush("TextPrimaryBrush"),
             FontFamily = (FontFamily)System.Windows.Application.Current.FindResource("ActiveMonoFont"),
             FontSize = 12,
             VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(8, 0, 0, 0)
+            Margin = new Thickness(10, 0, 0, 0)
         };
         var slider = new Slider
         {
-            Style = (Style)System.Windows.Application.Current.FindResource("PillSliderStyle"),
+            Style = LocalStyle("SettingsSliderStyle"),
             Minimum = min,
             Maximum = max,
             Value = initialVal,
@@ -1014,7 +863,7 @@ public partial class SettingsWindow : Window
         var saveBtn = new System.Windows.Controls.Button
         {
             Content = actionLabel,
-            Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
+            Style = LocalStyle("SettingsActionBtnStyle"),
             Margin = new Thickness(8, 0, 0, 0)
         };
         saveBtn.Click += (_, _) =>
@@ -1030,14 +879,33 @@ public partial class SettingsWindow : Window
         return tb;
     }
 
+    private void AddActionRow(string title, string subtitle, string buttonText, Action onClick)
+    {
+        var grid = CreateSettingRowGrid(title, subtitle);
+        var btn = new System.Windows.Controls.Button
+        {
+            Content = buttonText,
+            Style = LocalStyle("SettingsActionBtnStyle"),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        btn.Click += (_, _) =>
+        {
+            if (_isLoading) return;
+            onClick();
+        };
+        Grid.SetColumn(btn, 1);
+        grid.Children.Add(btn);
+        AddSettingRow(grid);
+    }
+
     private static System.Windows.Controls.TextBox CreateStyledTextBox(string initial, double width) => new()
     {
         Text = initial,
         Width = width,
         Padding = new Thickness(10, 6, 10, 6),
-        Background = ResBrush("ComboBgBrush"),
+        Background = CreateFrozenBrush(0xFF, 0x12, 0x12, 0x16),
         Foreground = ResBrush("TextPrimaryBrush"),
-        BorderBrush = ResBrush("DividerBrush"),
+        BorderBrush = SegmentShellBorderBrush,
         BorderThickness = new Thickness(1),
         CaretBrush = ResBrush("ActiveAccentBrush"),
         FontSize = 12,
@@ -1052,44 +920,31 @@ public partial class SettingsWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var left = new StackPanel { Margin = new Thickness(0, 0, 20, 0) };
-        left.Children.Add(new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = ResBrush("TextPrimaryBrush") });
-        left.Children.Add(new TextBlock { Text = subtitle, FontSize = 12, Foreground = ResBrush("TextSubtitleBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
-        grid.Children.Add(left);
-        return grid;
-    }
-
-    private void AddSettingRow(UIElement child)
-    {
-        if (_currentSectionCardPanel is null)
+        var left = new StackPanel
         {
-            _currentSectionCardPanel = new StackPanel();
-            var card = new Border
-            {
-                Background = ResBrush("CardSurfaceBrush"),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(1),
-                CornerRadius = ResCornerRadius("RadiusCard"),
-                Padding = new Thickness(16, 4, 16, 4),
-                Margin = new Thickness(0, 0, 0, 10),
-                Child = _currentSectionCardPanel
-            };
-            ContentHost.Children.Add(card);
-        }
-        else if (_currentSectionCardPanel.Children.Count > 0)
+            Margin = new Thickness(0, 0, 24, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        left.Children.Add(new TextBlock
         {
-            _currentSectionCardPanel.Children.Add(new Border
+            Text = title,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = ResBrush("TextPrimaryBrush")
+        });
+        if (!string.IsNullOrWhiteSpace(subtitle))
+        {
+            left.Children.Add(new TextBlock
             {
-                Height = 1,
-                Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF))
+                Text = subtitle,
+                FontSize = 12.5,
+                Foreground = RowSubtitleBrush,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 3, 0, 0)
             });
         }
-
-        _currentSectionCardPanel.Children.Add(new Border
-        {
-            Padding = new Thickness(0, 12, 0, 12),
-            Child = child
-        });
+        grid.Children.Add(left);
+        return grid;
     }
 
     private void AddDateTimeSettingsSection()
@@ -1103,6 +958,10 @@ public partial class SettingsWindow : Window
         AddDropdownRow(_loc.T("Date format"), _loc.T("Date display format used across the capsule, Widgets, and taskbar."), ClockFormatter.DateFormatOptions, _settings.DateFormat, v => { _settings.DateFormat = v; SaveAndNotify(); });
     }
 
+    // ------------------------------------------------------------------
+    // Aurora Live Island Preview Engine
+    // ------------------------------------------------------------------
+
     private void PreviewShell_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
     {
         _isPreviewHovered = true;
@@ -1115,20 +974,91 @@ public partial class SettingsWindow : Window
         UpdateLivePreview(snapMorph: true);
     }
 
+    private void PreviewCompactView_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _previewModePinnedByUser = true;
+        _previewMode = "expanded";
+        UpdateLivePreview(snapMorph: _settings.ReduceMotion ?? false);
+    }
+
     private void PreviewModeBtn_Click(object sender, RoutedEventArgs e)
     {
         if (sender is System.Windows.Controls.Button btn && btn.Tag is string mode)
         {
+            _previewModePinnedByUser = true;
             _previewMode = mode;
             UpdateLivePreview(snapMorph: _settings.ReduceMotion ?? false);
         }
     }
 
+    private void PreviewPrevBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _previewTrackIndex = (_previewTrackIndex - 1 + PreviewTracks.Length) % PreviewTracks.Length;
+        _previewProgress = 0.0;
+        UpdatePreviewTrackVisuals();
+    }
+
+    private void PreviewPlayPauseBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _previewIsPlaying = !_previewIsPlaying;
+        UpdatePreviewTrackVisuals();
+    }
+
+    private void PreviewNextBtn_Click(object sender, RoutedEventArgs e)
+    {
+        _previewTrackIndex = (_previewTrackIndex + 1) % PreviewTracks.Length;
+        _previewProgress = 0.0;
+        UpdatePreviewTrackVisuals();
+    }
+
+    private void PreviewProgress_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        double w = PreviewProgressHit.ActualWidth;
+        if (w <= 1) return;
+        double x = e.GetPosition(PreviewProgressHit).X;
+        _previewProgress = Math.Clamp(x / w, 0.0, 1.0);
+        UpdatePreviewTrackVisuals();
+    }
+
+    private void PreviewVolume_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        double w = PreviewVolumeHit.ActualWidth;
+        if (w <= 1) return;
+        double x = e.GetPosition(PreviewVolumeHit).X;
+        _previewVolume = Math.Clamp(x / w, 0.0, 1.0);
+        UpdatePreviewTrackVisuals();
+    }
+
+    private void UpdatePreviewTrackVisuals()
+    {
+        var track = PreviewTracks[_previewTrackIndex];
+        PreviewTrackTitle.Text = track.Title;
+        PreviewTrackArtist.Text = track.Artist;
+
+        int elapsedSec = (int)Math.Round(track.DurationSec * _previewProgress);
+        PreviewElapsedText.Text = $"{elapsedSec / 60}:{elapsedSec % 60:D2}";
+        PreviewDurationText.Text = $"{track.DurationSec / 60}:{track.DurationSec % 60:D2}";
+
+        string iconKey = _previewIsPlaying ? "Lucide_Pause" : "Lucide_Play";
+        if (System.Windows.Application.Current.TryFindResource(iconKey) is Geometry geo)
+        {
+            PreviewPlayPauseIcon.Data = geo;
+        }
+
+        double trackWidth = PreviewProgressHit.ActualWidth > 4 ? PreviewProgressHit.ActualWidth : 284;
+        double fillW = Math.Clamp(_previewProgress * trackWidth, 0, trackWidth);
+        PreviewProgressFill.Width = fillW;
+        double dotOffset = Math.Clamp(fillW - 4, 0, Math.Max(0, trackWidth - 8));
+        PreviewProgressDot.Margin = new Thickness(dotOffset, 0, 0, 0);
+
+        double volTrackW = PreviewVolumeHit.ActualWidth > 4 ? PreviewVolumeHit.ActualWidth : 46;
+        PreviewVolumeFill.Width = Math.Clamp(_previewVolume * volTrackW, 0, volTrackW);
+    }
+
     private void UpdateLivePreview(bool snapMorph = false)
     {
-        StylePreviewModePill(PreviewModeCompactBtn, _previewMode == "compact");
+        StylePreviewModePill(PreviewModeCompactBtn, _previewMode != "expanded");
         StylePreviewModePill(PreviewModeExpandedBtn, _previewMode == "expanded");
-        StylePreviewModePill(PreviewModeSlimBtn, _previewMode == "slim");
 
         bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
         PreviewHalo.HorizontalAlignment = _settings.Position switch
@@ -1137,7 +1067,7 @@ public partial class SettingsWindow : Window
             nameof(IslandPosition.Right) => System.Windows.HorizontalAlignment.Right,
             _ => System.Windows.HorizontalAlignment.Center
         };
-        double topGap = (_previewMode == "slim" || isNotch) ? 0 : Math.Clamp(_settings.TopGapDip, 0, 14);
+        double topGap = isNotch ? 0 : Math.Clamp(_settings.TopGapDip, 0, 12);
         double sideMargin = _settings.Position is nameof(IslandPosition.Left) or nameof(IslandPosition.Right) ? 16 : 0;
         PreviewHalo.Margin = new Thickness(sideMargin, topGap, sideMargin, 0);
         PreviewHalo.Padding = isNotch ? new Thickness(3, 0, 3, 3) : new Thickness(3);
@@ -1178,13 +1108,7 @@ public partial class SettingsWindow : Window
 
         UpdatePreviewClockAndViz();
 
-        string fontLabel = string.IsNullOrWhiteSpace(_settings.Font) ? "geist" : _settings.Font;
-        string hoverSuffix = _isPreviewHovered && !string.IsNullOrWhiteSpace(_settings.HoverText)
-            ? $" · Hover: \"{_settings.HoverText.Trim()}\""
-            : string.Empty;
-        PreviewSummaryText.Text = $"Live preview · {_settings.Shape} · {_settings.Surface} · {fontLabel} · {_settings.CornerRoundness}% corners{hoverSuffix}";
-
-        double targetMorph = _previewMode == "expanded" ? 1.0 : (_previewMode == "slim" ? -1.0 : 0.0);
+        double targetMorph = _previewMode == "expanded" ? 1.0 : 0.0;
         if (snapMorph || (_settings.ReduceMotion ?? false))
         {
             _previewMorphSpring.Snap(targetMorph);
@@ -1203,7 +1127,6 @@ public partial class SettingsWindow : Window
         string clockText = ClockFormatter.FormatCompactRight(now, _settings, CultureInfo.CurrentCulture);
         PreviewRightText.Text = clockText;
         PreviewRightText.Visibility = string.IsNullOrEmpty(clockText) ? Visibility.Collapsed : Visibility.Visible;
-        PreviewExpandedClock.Text = ClockFormatter.FormatTime(now, _settings, CultureInfo.CurrentCulture);
 
         string idleFallback = string.IsNullOrWhiteSpace(_settings.IdleText) ? "Float Pixel" : _settings.IdleText.Trim();
         string normalCenterText = (_settings.IdleShows ?? "empty").ToLowerInvariant() switch
@@ -1219,9 +1142,6 @@ public partial class SettingsWindow : Window
         PreviewCenterText.Text = showingHoverText ? _settings.HoverText!.Trim() : normalCenterText;
         PreviewCenterText.Foreground = ResBrush(showingHoverText ? "TextPrimaryBrush" : "TextSecondaryBrush");
 
-        PreviewExpandedTitle.Text = normalCenterText;
-        PreviewExpandedSub.Text = $"{_settings.TimeFormat} · {ClockFormatter.FormatDate(now, _settings, CultureInfo.CurrentCulture)}";
-
         var accent = ResBrush("ActiveAccentBrush");
         PreviewAccentBar.Background = accent;
         PreviewHudIcon.Stroke = accent;
@@ -1235,11 +1155,14 @@ public partial class SettingsWindow : Window
 
         if (PreviewVizPanel.Visibility == Visibility.Visible)
         {
-            _previewVizPhase += 0.7;
+            if (_previewIsPlaying)
+            {
+                _previewVizPhase += 0.7;
+            }
             var scales = new[] { PVizScale0, PVizScale1, PVizScale2, PVizScale3, PVizScale4 };
             for (int i = 0; i < scales.Length; i++)
             {
-                double wave = 0.5 + 0.5 * Math.Sin(_previewVizPhase + i * 1.15);
+                double wave = _previewIsPlaying ? (0.5 + 0.5 * Math.Sin(_previewVizPhase + i * 1.15)) : 0.15;
                 scales[i].ScaleY = 0.28 + wave * 0.7;
             }
         }
@@ -1252,9 +1175,9 @@ public partial class SettingsWindow : Window
 
     private void StylePreviewModePill(System.Windows.Controls.Button btn, bool active)
     {
-        btn.Style = (Style)System.Windows.Application.Current.FindResource(active ? "WhitePillBtnStyle" : "PillBtnStyle");
-        btn.Background = ResBrush(active ? "WhitePillBgBrush" : "PillBgBrush");
-        btn.Foreground = ResBrush(active ? "TextInverseBrush" : "TextMutedBrush");
+        btn.Style = LocalStyle(active ? "SettingsSegmentActiveBtnStyle" : "SettingsSegmentBtnStyle");
+        btn.Padding = new Thickness(11, 4, 11, 4);
+        btn.FontSize = 11.5;
     }
 
     private void EnsurePreviewRenderLoop()
@@ -1291,21 +1214,16 @@ public partial class SettingsWindow : Window
     {
         double val = _previewMorphSpring.Value;
         double e = Math.Clamp(val, 0.0, 1.0);
-        double m = Math.Clamp(-val, 0.0, 1.0);
         double u = Math.Clamp(_previewHudSpring.Value, 0.0, 1.0);
 
         PreviewCompactView.Measure(new System.Windows.Size(340, 26));
         double normalCompactW = Math.Clamp(Math.Ceiling(PreviewCompactView.DesiredSize.Width) + 22.0, 216.0, 340.0);
         double compactW = normalCompactW + (248.0 - normalCompactW) * u;
 
-        double baseW = compactW + (176.0 - compactW) * m;
-        double baseH = 36.0 + (10.0 - 36.0) * m;
-        double baseR = 18.0 + (5.0 - 18.0) * m;
-
-        double w = baseW + (366.0 - baseW) * e;
-        double h = baseH + (88.0 - baseH) * e;
+        double w = compactW + (396.0 - compactW) * e;
+        double h = 36.0 + (132.0 - 36.0) * e;
         double rFactor = Math.Clamp(_settings.CornerRoundness, 0, 100) / 100.0;
-        double r = (baseR + (24.0 - baseR) * e) * rFactor;
+        double r = (18.0 + (22.0 - 18.0) * e) * rFactor;
 
         bool isNotch = string.Equals(_settings.Shape, "Notch", StringComparison.OrdinalIgnoreCase);
         PreviewShell.Width = Math.Max(12, w);
@@ -1315,15 +1233,15 @@ public partial class SettingsWindow : Window
 
         double sPct = _previewMode == "expanded" ? _settings.OpenSize : _settings.Size;
         double s = Math.Clamp(sPct, 75, 150) / 100.0;
-        double previewCap = _previewMode == "expanded" ? Math.Min(s, 1.12) : Math.Min(s, 1.25);
+        double previewCap = _previewMode == "expanded" ? Math.Min(s, 1.04) : Math.Min(s, 1.25);
         PreviewScaleTransform.ScaleX = previewCap;
         PreviewScaleTransform.ScaleY = previewCap;
 
-        double compactOp = Math.Clamp(1.0 - u / 0.45, 0.0, 1.0) * Math.Clamp(1.0 - e / 0.45, 0.0, 1.0) * Math.Clamp(1.0 - m / 0.55, 0.0, 1.0);
+        double compactOp = Math.Clamp(1.0 - u / 0.45, 0.0, 1.0) * Math.Clamp(1.0 - e / 0.45, 0.0, 1.0);
         PreviewCompactView.Opacity = compactOp;
         PreviewCompactView.Visibility = compactOp > 0.01 ? Visibility.Visible : Visibility.Hidden;
 
-        double hudOp = Math.Clamp((u - 0.10) / 0.65, 0.0, 1.0) * Math.Clamp(1.0 - e / 0.45, 0.0, 1.0) * Math.Clamp(1.0 - m / 0.55, 0.0, 1.0);
+        double hudOp = Math.Clamp((u - 0.10) / 0.65, 0.0, 1.0) * Math.Clamp(1.0 - e / 0.45, 0.0, 1.0);
         PreviewHudView.Opacity = hudOp;
         PreviewHudView.Visibility = hudOp > 0.01 ? Visibility.Visible : Visibility.Hidden;
         double phs = 0.94 + 0.06 * hudOp;

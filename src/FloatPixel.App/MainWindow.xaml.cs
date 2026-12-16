@@ -63,6 +63,9 @@ public partial class MainWindow : Window
     private readonly DownloadsWatcherService _downloads = new();
     private readonly InputEventService _inputEvents = new();
     private readonly AudioMeterService _audioMeter = new();
+    private readonly DiscordRpcService _discord = new();
+
+    private bool EffectiveReduceMotion => _settings.ReduceMotion ?? !SystemParameters.ClientAreaAnimation;
     private readonly SpringChannel _expandMorphSpring = new(0.0);
     private readonly SpringChannel _compactWidthSpring = new(MotionSpec.CompactWidth);
     private readonly SpringChannel _hudMorphSpring = new(0.0);
@@ -246,6 +249,8 @@ public partial class MainWindow : Window
         _twitchChat.StateChanged += (_, _) => Dispatcher.Invoke(RefreshChatPanel);
         _downloads.IsEnabled = _settings.WatchDownloads;
         _downloads.DownloadCompleted += (path, name) => Dispatcher.Invoke(() => OnDownloadCompleted(path, name));
+        _discord.StateChanged += (_, discordSnap) => Dispatcher.InvokeAsync(() => OnDiscordStateChanged(discordSnap));
+        PanelCall.ApplyDiscordSnapshot(_discord.GetSnapshot(), _loc);
 
         var startPanel = ParsePanel(_settings.OpenOn.Equals("music", StringComparison.OrdinalIgnoreCase)
             ? nameof(CardPanel.Media)
@@ -291,7 +296,7 @@ public partial class MainWindow : Window
         _isInitializingUi = false;
         Loaded += async (_, _) =>
         {
-            if (!(_settings.ReduceMotion ?? false))
+            if (!EffectiveReduceMotion)
             {
                 _shellOpacitySpring.Snap(0.0);
                 ApplyCollapsedVisualState();
@@ -312,6 +317,15 @@ public partial class MainWindow : Window
             SyncCompanionWindows();
             _ = SyncObsConnectionAsync();
             _ = SyncChatConnectionAsync();
+            _discord.AutoConnectIfConfigured(_settings);
+            if (!_settings.HasShownWelcome)
+            {
+                _settings.HasShownWelcome = true;
+                SettingsStore.Save(_settings);
+                _ = Dispatcher.InvokeAsync(
+                    () => ShowHud(HudKind.Welcome, "Float Pixel", _loc.T("Hover or Ctrl+Alt+N")),
+                    DispatcherPriority.Background);
+            }
             if (_settings.AgentsEnabled) _ = RefreshAgentsSnapshotAsync();
             if (_settings.ClipboardEnabled) _ = CaptureClipboardChangeAsync();
             await OnTickAsync();
@@ -375,6 +389,11 @@ public partial class MainWindow : Window
         };
 
         PanelShelf.SendToPhoneClicked += (_, _) => OpenPanel(CardPanel.Deck);
+        PanelShelf.AddFilesRequested += (_, paths) =>
+        {
+            _shelf.AddPaths(paths);
+            PanelShelf.Refresh(_shelf.Items, _loc);
+        };
         PanelShelf.ClearClicked += (_, _) =>
         {
             _shelf.Clear();
@@ -551,6 +570,23 @@ public partial class MainWindow : Window
         PanelCall.TestSpeakerClicked += (_, _) => SystemSounds.Asterisk.Play();
         PanelCall.TestMicClicked += (_, _) => Process.Start(new ProcessStartInfo("ms-settings:sound") { UseShellExecute = true });
         PanelCall.CheckCameraClicked += (_, _) => Process.Start(new ProcessStartInfo("microsoft.windows.camera:") { UseShellExecute = true });
+        PanelCall.DiscordConnectClicked += (_, _) =>
+        {
+            if (string.IsNullOrWhiteSpace(_settings.DiscordClientId))
+            {
+                OpenSettingsWindow("Calls");
+            }
+            else
+            {
+                _discord.Connect(_settings.DiscordClientId, _settings.DiscordClientSecret, _settings, userInitiated: true);
+            }
+        };
+        PanelCall.DiscordMuteClicked += (_, _) => _discord.ToggleMute();
+        PanelCall.DiscordDeafenClicked += (_, _) => _discord.ToggleDeafen();
+        PanelCall.DiscordPttClicked += (_, _) => _discord.TogglePushToTalk();
+        PanelCall.DiscordKrispClicked += (_, _) => _discord.ToggleNoiseSuppression();
+        PanelCall.DiscordOutputVolumeDelta += (_, delta) => _discord.AdjustOutputVolume(delta);
+        PanelCall.DiscordLeaveClicked += (_, _) => _discord.LeaveVoiceChannel();
 
         PanelChat.ToggleChatRequested += async (_, _) =>
         {
@@ -670,6 +706,7 @@ public partial class MainWindow : Window
         _deck.Dispose();
         _obs.Dispose();
         _twitchChat.Dispose();
+        _discord.Dispose();
 
         base.OnClosed(e);
     }
@@ -774,9 +811,9 @@ public partial class MainWindow : Window
             _hoverOpenTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.HoverDelayMs, 50, 1000));
         }
 
-        SmoothReveal.ReduceMotion = _settings.ReduceMotion ?? false;
+        SmoothReveal.ReduceMotion = EffectiveReduceMotion;
         ApplyCaptureVisibility();
-        ApplyMorphTargets(snap: _isInitializingUi || (_settings.ReduceMotion ?? false));
+        ApplyMorphTargets(snap: _isInitializingUi || EffectiveReduceMotion);
     }
 
     private void ApplyCaptureVisibility()
@@ -834,11 +871,11 @@ public partial class MainWindow : Window
         double targetExpand = _isExpanded ? 1.0 : 0.0;
         double targetHud = (!_isExpanded && _isHudActive) ? 1.0 : 0.0;
         double targetSlim = (!_isExpanded && !_isHudActive && _isSlim) ? 1.0 : 0.0;
-        double targetBreath = (!_isExpanded && !_isHudActive && IsMouseOver && !(_settings.ReduceMotion ?? false)) ? 1.0 : 0.0;
+        double targetBreath = (!_isExpanded && !_isHudActive && IsMouseOver && !EffectiveReduceMotion) ? 1.0 : 0.0;
         double targetOpacity = (_settings.HiddenUntilHover && !_isExpanded && !_isHudActive && !IsMouseOver) ? 0.06 : 1.0;
         double targetAmbient = (_isExpanded && _activePanel == CardPanel.Media && _mediaAlbumBmp is not null) ? 1.0 : 0.0;
 
-        if (snap || (_settings.ReduceMotion ?? false))
+        if (snap || EffectiveReduceMotion)
         {
             _expandMorphSpring.Snap(targetExpand);
             _hudMorphSpring.Snap(targetHud);
@@ -988,6 +1025,7 @@ public partial class MainWindow : Window
         HudKind.DownloadDone => "Lucide_Download",
         HudKind.Charging or HudKind.LowBattery or HudKind.Unplugged => "Lucide_Power",
         HudKind.DeviceConnected or HudKind.DeviceDisconnected => "Lucide_Headphones",
+        HudKind.Welcome => "Lucide_Zap",
         HudKind.Notification when label.Contains("RAM", StringComparison.OrdinalIgnoreCase) => "Lucide_Zap",
         HudKind.Notification when label.Contains("OBS", StringComparison.OrdinalIgnoreCase) => "Lucide_Record",
         _ => "Lucide_Bell"
@@ -1016,7 +1054,7 @@ public partial class MainWindow : Window
         _hudHideTimer.Interval = TimeSpan.FromMilliseconds(holdMs);
 
         _isHudActive = true;
-        if (!(_settings.ReduceMotion ?? false))
+        if (!EffectiveReduceMotion)
         {
             _hoverBreathSpring.Impulse(0.42);
             if (kind is HudKind.Notification or HudKind.DownloadDone or HudKind.TimerDone or HudKind.LowBattery or HudKind.Reminder)
@@ -1044,7 +1082,7 @@ public partial class MainWindow : Window
         _expandedToastHideTimer.Interval = TimeSpan.FromMilliseconds(EffectiveNotifyDurationMs);
         _expandedToastHideTimer.Start();
 
-        if (_settings.ReduceMotion ?? false)
+        if (EffectiveReduceMotion)
         {
             ExpandedToastBanner.BeginAnimation(OpacityProperty, null);
             ExpandedToastTranslate.BeginAnimation(TranslateTransform.YProperty, null);
@@ -1081,7 +1119,7 @@ public partial class MainWindow : Window
         _expandedToastHideTimer.Stop();
         ExpandedToastBanner.IsHitTestVisible = false;
 
-        if (immediate || (_settings.ReduceMotion ?? false))
+        if (immediate || EffectiveReduceMotion)
         {
             ExpandedToastBanner.BeginAnimation(OpacityProperty, null);
             ExpandedToastTranslate.BeginAnimation(TranslateTransform.YProperty, null);
@@ -1116,7 +1154,7 @@ public partial class MainWindow : Window
 
     private void PulseNotificationTabBell()
     {
-        if (_settings.ReduceMotion ?? false) return;
+        if (EffectiveReduceMotion) return;
         TriggerBellSwingAnimation(TabBellRotate, TabBellScale);
 
         var pulse = new DoubleAnimationUsingKeyFrames();
@@ -1366,7 +1404,7 @@ public partial class MainWindow : Window
         Show();
         RepositionIsland();
 
-        if (_settings.ReduceMotion ?? false)
+        if (EffectiveReduceMotion)
         {
             ApplyMorphTargets(snap: true);
             return;
@@ -1386,7 +1424,7 @@ public partial class MainWindow : Window
 
     private void HideIslandSmooth()
     {
-        if ((_settings.ReduceMotion ?? false) || !IsVisible)
+        if (EffectiveReduceMotion || !IsVisible)
         {
             _isHidingIsland = false;
             Hide();
@@ -1686,8 +1724,10 @@ public partial class MainWindow : Window
 
         foreach (var entry in map)
         {
+            bool isSelected = entry.Panel == panel;
             entry.Dot.Visibility = Visibility.Collapsed;
-            entry.TabBtn.Opacity = entry.Panel == panel ? 1.0 : 0.58;
+            entry.TabBtn.Opacity = isSelected ? 1.0 : 0.62;
+            SetTabButtonActiveIcon(entry.TabBtn, isSelected);
             if (!ReferenceEquals(entry.View, nextView) && !ReferenceEquals(entry.View, previousView))
             {
                 entry.View.Visibility = Visibility.Hidden;
@@ -1715,7 +1755,7 @@ public partial class MainWindow : Window
         nextView.IsHitTestVisible = true;
         _incomingTabView = nextView;
 
-        if (_isExpanded && tabChanged && !(_settings.ReduceMotion ?? false))
+        if (_isExpanded && tabChanged && !EffectiveReduceMotion)
         {
             _tabSlideDir = direction;
             _outgoingTabView = previousView;
@@ -1767,7 +1807,7 @@ public partial class MainWindow : Window
         if (_isExpanded)
         {
             double targetAmbient = (_activePanel == CardPanel.Media && _mediaAlbumBmp is not null) ? 1.0 : 0.0;
-            if (_settings.ReduceMotion ?? false)
+            if (EffectiveReduceMotion)
             {
                 _ambientOpacitySpring.Snap(targetAmbient);
                 RenderMorphState();
@@ -1839,7 +1879,7 @@ public partial class MainWindow : Window
             if (TabHeaderGrid.ActualWidth <= 0 || btn.Visibility != Visibility.Visible) return;
             var pos = btn.TransformToAncestor(TabHeaderGrid).Transform(new System.Windows.Point(btn.ActualWidth / 2.0, 0));
             double targetX = pos.X - (SlidingTabPill.Width / 2.0);
-            if (snap || !_hasSlidingTabInit || (_settings.ReduceMotion ?? false))
+            if (snap || !_hasSlidingTabInit || EffectiveReduceMotion)
             {
                 _hasSlidingTabInit = true;
                 _tabDotXSpring.Snap(targetX);
@@ -2007,8 +2047,8 @@ public partial class MainWindow : Window
             {
                 PrivacyDot.Fill = privacyState.CameraActive ? CameraPrivacyBrush : MicPrivacyBrush;
                 PrivacyDot.ToolTip = string.IsNullOrWhiteSpace(privacyState.ActiveAppName)
-                    ? (privacyState.CameraActive ? "Camera active" : "Microphone active")
-                    : $"{(privacyState.CameraActive ? "Camera" : "Mic")}: {privacyState.ActiveAppName}";
+                    ? _loc.T(privacyState.CameraActive ? "Camera active" : "Microphone active")
+                    : $"{_loc.T(privacyState.CameraActive ? "Camera" : "Mic")}: {privacyState.ActiveAppName}";
                 SetPrivacyDotVisible(true);
             }
             else
@@ -2026,7 +2066,7 @@ public partial class MainWindow : Window
             var media = await _media.GetCurrentAsync();
             _lastMedia = media;
             _isMusicPlaying = media.HasSession && media.IsPlaying;
-            _showVisualizer = _isMusicPlaying && !(_settings.ReduceMotion ?? false) && !string.Equals(_settings.Visualizer, "off", StringComparison.OrdinalIgnoreCase);
+            _showVisualizer = _isMusicPlaying && !EffectiveReduceMotion && !string.Equals(_settings.Visualizer, "off", StringComparison.OrdinalIgnoreCase);
             SetCompactVisualizerVisible(_showVisualizer);
             if (_showVisualizer) EnsureRenderLoop();
 
@@ -2256,7 +2296,7 @@ public partial class MainWindow : Window
         {
             CompactView.Measure(new System.Windows.Size(360, 26));
             double desired = Math.Clamp(Math.Ceiling(CompactView.DesiredSize.Width) + 22.0, MotionSpec.CompactWidth, 356.0);
-            if (_isInitializingUi || (_settings.ReduceMotion ?? false))
+            if (_isInitializingUi || EffectiveReduceMotion)
             {
                 _compactWidthSpring.Snap(desired);
                 RenderMorphState();
@@ -2296,6 +2336,37 @@ public partial class MainWindow : Window
         PanelMedia.SetMuted(c.IsMuted);
         PanelControls.ApplySnapshot(c, _focusRunning, _loc);
         PanelCall.ApplySnapshot(c, _loc);
+        PanelCall.ApplyDiscordSnapshot(_discord.GetSnapshot(), _loc);
+    }
+
+    private void OnDiscordStateChanged(DiscordStateSnapshot discord)
+    {
+        PanelCall.ApplyDiscordSnapshot(discord, _loc);
+        _settingsWindow?.RefreshDiscordUi();
+    }
+
+    private static void SetTabButtonActiveIcon(System.Windows.Controls.Button btn, bool active)
+    {
+        var brushKey = active ? "TextPrimaryBrush" : "IconMutedBrush";
+        if (System.Windows.Application.Current.TryFindResource(brushKey) is not Brush brush) return;
+
+        if (btn.Content is System.Windows.Shapes.Path directPath)
+        {
+            if (directPath.Fill is not null) directPath.Fill = brush;
+            else directPath.Stroke = brush;
+        }
+        else if (btn.Content is System.Windows.Controls.Panel panelHost)
+        {
+            foreach (var child in panelHost.Children)
+            {
+                if (child is System.Windows.Shapes.Path nestedPath)
+                {
+                    if (nestedPath.Fill is not null) nestedPath.Fill = brush;
+                    else nestedPath.Stroke = brush;
+                    break;
+                }
+            }
+        }
     }
 
     private void StartLyricsFetch(string trackKey, string title, string artist, TimeSpan duration)
@@ -2873,7 +2944,7 @@ public partial class MainWindow : Window
             SetCompactCenterText(_settings.HoverText.Trim(), "hover");
             UpdateCompactDesiredWidth();
         }
-        if (!(_settings.ReduceMotion ?? false))
+        if (!EffectiveReduceMotion)
         {
             _shellOpacitySpring.Target = 1.0;
             if (!_isExpanded && !_isHudActive) _hoverBreathSpring.Target = 1.0;
@@ -3051,7 +3122,10 @@ public partial class MainWindow : Window
                 _settings.RunAtStartup = _startup.IsEnabled();
             },
             initialCategory: initialCategory,
-            onTestNotification: TriggerTestNotification);
+            onTestNotification: TriggerTestNotification,
+            onGetDiscordState: () => _discord.GetSnapshot(),
+            onConnectDiscord: () => _discord.Connect(_settings.DiscordClientId, _settings.DiscordClientSecret, _settings, userInitiated: true),
+            onDisconnectDiscord: () => _discord.Disconnect(disableAutoConnect: true, _settings));
         _settingsWindow.Show();
     }
 

@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices.WindowsRuntime;
+using Windows.Storage.Streams;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
@@ -9,7 +11,9 @@ public sealed record AppNotificationItem(
     string Title,
     string Body,
     DateTimeOffset ReceivedAt,
-    bool IsRead = false)
+    bool IsRead = false,
+    byte[]? AppIconBytes = null,
+    string? AppAumid = null)
 {
     public string TimeLabel => ReceivedAt.LocalDateTime.ToString("HH:mm");
 }
@@ -18,6 +22,7 @@ public sealed class NotificationService
 {
     private readonly List<AppNotificationItem> _items = new();
     private readonly HashSet<uint> _seenOsToastIds = new();
+    private readonly Dictionary<string, byte[]> _appIconCache = new(StringComparer.OrdinalIgnoreCase);
     private bool _osListenerInitialized;
     private bool _osListenerAllowed;
     private UserNotificationListener? _listener;
@@ -25,7 +30,7 @@ public sealed class NotificationService
     public IReadOnlyList<AppNotificationItem> Items => _items;
     public int UnreadCount => _items.Count(static item => !item.IsRead);
 
-    public AppNotificationItem AddNotice(string appName, string title, string body, int maxCount = 30)
+    public AppNotificationItem AddNotice(string appName, string title, string body, int maxCount = 30, string? appAumid = null, byte[]? appIconBytes = null)
     {
         var item = new AppNotificationItem(
             Guid.NewGuid().ToString("N"),
@@ -33,7 +38,9 @@ public sealed class NotificationService
             title,
             body,
             DateTimeOffset.UtcNow,
-            IsRead: false);
+            IsRead: false,
+            AppIconBytes: appIconBytes,
+            AppAumid: appAumid);
         InsertItem(item, maxCount);
         return item;
     }
@@ -65,6 +72,8 @@ public sealed class NotificationService
                 string appName = string.IsNullOrWhiteSpace(n.AppInfo?.DisplayInfo?.DisplayName)
                     ? "Windows"
                     : n.AppInfo.DisplayInfo.DisplayName;
+                string? appAumid = n.AppInfo?.AppUserModelId;
+                byte[]? appIconBytes = await TryGetAppLogoBytesAsync(n, appAumid, appName);
 
                 string title = string.Empty;
                 string body = string.Empty;
@@ -88,7 +97,9 @@ public sealed class NotificationService
                     string.IsNullOrWhiteSpace(title) ? appName : title,
                     body,
                     n.CreationTime,
-                    IsRead: false);
+                    IsRead: false,
+                    AppIconBytes: appIconBytes,
+                    AppAumid: appAumid);
                 InsertItem(item, maxCount);
                 newlyAdded.Add(item);
             }
@@ -135,6 +146,33 @@ public sealed class NotificationService
     {
         _items.Insert(0, item);
         TrimToMaxCount(maxCount);
+    }
+
+    private async Task<byte[]?> TryGetAppLogoBytesAsync(UserNotification n, string? aumid, string appName)
+    {
+        string cacheKey = !string.IsNullOrWhiteSpace(aumid) ? aumid : appName;
+        if (_appIconCache.TryGetValue(cacheKey, out var cached)) return cached;
+
+        try
+        {
+            var logoRef = n.AppInfo?.DisplayInfo?.GetLogo(new Windows.Foundation.Size(64, 64));
+            if (logoRef is null) return null;
+
+            using var stream = await logoRef.OpenReadAsync();
+            if (stream.Size == 0 || stream.Size > 1024 * 1024) return null;
+
+            using var reader = new DataReader(stream.GetInputStreamAt(0));
+            uint len = (uint)stream.Size;
+            await reader.LoadAsync(len);
+            var bytes = new byte[len];
+            reader.ReadBytes(bytes);
+            _appIconCache[cacheKey] = bytes;
+            return bytes;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public void Clear() => _items.Clear();

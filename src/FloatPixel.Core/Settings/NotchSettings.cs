@@ -96,6 +96,13 @@ public sealed class NotchSettings
     public int NotifyDurationMs { get; set; } = 2600;
     public bool NotifySound { get; set; } = false;
     public int NotifyMaxCount { get; set; } = 30;
+    public bool HasShownWelcome { get; set; } = false;
+    public string DesktopClockColorHex { get; set; } = "#FFFFFF";
+
+    public string DiscordClientId { get; set; } = string.Empty;
+    public string DiscordClientSecret { get; set; } = string.Empty;
+    public bool DiscordAutoConnect { get; set; } = false;
+    public int DiscordScopeVersion { get; set; } = 2;
     public bool WebPanel { get; set; } = true;
     public List<WebPinItem> WebPins { get; set; } = new();
     public bool ControlsPanel { get; set; } = true;

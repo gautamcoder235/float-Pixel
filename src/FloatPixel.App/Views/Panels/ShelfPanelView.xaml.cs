@@ -16,6 +16,7 @@ public partial class ShelfPanelView : UserControl
 
     public event EventHandler? SendToPhoneClicked;
     public event EventHandler? ClearClicked;
+    public event EventHandler<IReadOnlyList<string>>? AddFilesRequested;
     public event EventHandler<string>? OpenFileRequested;
     public event EventHandler<ShelfItem>? OpenFolderRequested;
     public event EventHandler<ShelfItem>? RemoveRequested;
@@ -52,10 +53,12 @@ public partial class ShelfPanelView : UserControl
         ShelfTitleText.Text = loc.T("Shelf");
         SendToPhoneText.Text = loc.T("Send to phone");
         ClearBtn.Content = loc.T("Clear");
+        ImportFilesBtn.ToolTip = loc.T("Add files...");
         DropTitleText.Text = loc.T("Drop files here");
         DropSubText.Text = loc.T("They wait here until you need them");
 
         bool empty = items.Count == 0;
+        ClearBtn.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         if (empty)
         {
             ShelfCountText.Text = string.Empty;
@@ -142,6 +145,21 @@ public partial class ShelfPanelView : UserControl
 
     private void SendToPhoneBtn_Click(object sender, RoutedEventArgs e) => SendToPhoneClicked?.Invoke(this, EventArgs.Empty);
     private void ClearBtn_Click(object sender, RoutedEventArgs e) => ClearClicked?.Invoke(this, EventArgs.Empty);
+    private void ImportFilesBtn_Click(object sender, RoutedEventArgs e) => PickFilesToAdd();
+    private void Dropzone_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) => PickFilesToAdd();
+
+    private void PickFilesToAdd()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Multiselect = true,
+            Title = _lastLoc?.T("Add files to shelf") ?? "Add files to shelf"
+        };
+        if (dlg.ShowDialog() == true && dlg.FileNames.Length > 0)
+        {
+            AddFilesRequested?.Invoke(this, dlg.FileNames);
+        }
+    }
 
     private void ShelfList_DoubleClick(object sender, MouseButtonEventArgs e)
     {
