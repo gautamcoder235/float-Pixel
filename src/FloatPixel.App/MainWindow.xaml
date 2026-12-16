@@ -186,8 +186,12 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Ellipse x:Name="CollapseDotBtn" Width="10" Height="10" Fill="{StaticResource DangerDotBrush}" Cursor="Hand" Margin="2,0,16,4"
-                             VerticalAlignment="Center" MouseLeftButtonUp="CloseDrawer_Click"/>
+                    <Border x:Name="CollapseDotHitWrapper" Width="24" Height="28" Background="Transparent" Cursor="Hand"
+                            Margin="-5,0,9,0" HorizontalAlignment="Left" VerticalAlignment="Center"
+                            MouseLeftButtonUp="CloseDrawer_Click">
+                        <Ellipse x:Name="CollapseDotBtn" Width="10" Height="10" Fill="{StaticResource DangerDotBrush}"
+                                 Margin="0,0,0,4" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                    </Border>
 
                     <Border x:Name="SlidingTabHighlight"
                             Grid.Column="0"
@@ -226,20 +230,20 @@
                     </Border>
 
                     <StackPanel x:Name="TabBarPanel" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnMedia" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Media">
+                        <StackPanel>
+                            <Button x:Name="TabBtnMedia" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Media">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Music}"/>
                             </Button>
                             <Border x:Name="DotMedia" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnWeb" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Web">
+                        <StackPanel>
+                            <Button x:Name="TabBtnWeb" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Web">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Globe}"/>
                             </Button>
                             <Border x:Name="DotWeb" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnNotifications" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Notifications">
+                        <StackPanel>
+                            <Button x:Name="TabBtnNotifications" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Notifications">
                                 <Grid Width="20" Height="20">
                                     <Path x:Name="TabBellIconPath" Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Bell}" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.2">
                                         <Path.RenderTransform>
@@ -269,56 +273,56 @@
                             </Button>
                             <Border x:Name="DotNotifications" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnAgents" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Agents">
+                        <StackPanel>
+                            <Button x:Name="TabBtnAgents" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Agents">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.8" Data="{StaticResource Lucide_Terminal}"/>
                             </Button>
                             <Border x:Name="DotAgents" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnShelf" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Shelf">
+                        <StackPanel>
+                            <Button x:Name="TabBtnShelf" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Shelf">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Folder}"/>
                             </Button>
                             <Border x:Name="DotShelf" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnClipboard" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Clipboard">
+                        <StackPanel>
+                            <Button x:Name="TabBtnClipboard" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Clipboard">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Clipboard}"/>
                             </Button>
                             <Border x:Name="DotClipboard" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnWidgets" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Widgets">
+                        <StackPanel>
+                            <Button x:Name="TabBtnWidgets" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Widgets">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_LayoutGrid}"/>
                             </Button>
                             <Border x:Name="DotWidgets" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnControls" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Controls">
+                        <StackPanel>
+                            <Button x:Name="TabBtnControls" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Controls">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Sliders}"/>
                             </Button>
                             <Border x:Name="DotControls" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnLauncher" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Launcher">
+                        <StackPanel>
+                            <Button x:Name="TabBtnLauncher" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Launcher">
                                 <Path Width="14" Height="14" Stretch="Uniform" Fill="{StaticResource IconMutedBrush}" Data="{StaticResource Lucide_AppsGrid}"/>
                             </Button>
                             <Border x:Name="DotLauncher" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnDeck" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Deck">
+                        <StackPanel>
+                            <Button x:Name="TabBtnDeck" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Deck">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Smartphone}"/>
                             </Button>
                             <Border x:Name="DotDeck" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnCall" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Call">
+                        <StackPanel>
+                            <Button x:Name="TabBtnCall" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Call">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Headphones}"/>
                             </Button>
                             <Border x:Name="DotCall" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
                         </StackPanel>
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnChat" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Chat" Visibility="Collapsed">
+                        <StackPanel>
+                            <Button x:Name="TabBtnChat" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Chat" Visibility="Collapsed">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Message}"/>
                             </Button>
                             <Border x:Name="DotChat" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>
@@ -326,8 +330,8 @@
 
                         <Border Width="1" Height="14" Background="{StaticResource DividerBrush}" Margin="7,0,7,4" VerticalAlignment="Center"/>
 
-                        <StackPanel Margin="1,0">
-                            <Button x:Name="TabBtnSettings" Style="{StaticResource IconTabBtnStyle}" Click="Tab_Click" Tag="Settings">
+                        <StackPanel>
+                            <Button x:Name="TabBtnSettings" Style="{StaticResource HeaderTabBtnStyle}" Click="Tab_Click" Tag="Settings">
                                 <Path Width="15" Height="15" Stretch="Uniform" Stroke="{StaticResource IconMutedBrush}" StrokeThickness="1.7" Data="{StaticResource Lucide_Settings}"/>
                             </Button>
                             <Border x:Name="DotSettings" Width="4" Height="4" CornerRadius="1" Background="{DynamicResource ActiveAccentBrush}" HorizontalAlignment="Center" Visibility="Collapsed"/>

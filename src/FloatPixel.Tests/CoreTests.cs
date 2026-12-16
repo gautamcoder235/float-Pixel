@@ -216,4 +216,56 @@ public class CoreTests
         Assert.Equal("Float Pixel", defaults.IdleText);
         Assert.Equal(string.Empty, defaults.HoverText);
     }
+
+    [Theory]
+    [InlineData(16.0, 15.0, "Media", true)]      // exact inside tab 0
+    [InlineData(31.5, 15.0, "Media", true)]      // closed right seam of tab 0
+    [InlineData(32.5, 15.0, "Web", true)]        // closed left seam of tab 1
+    [InlineData(47.0, 15.0, "Web", true)]        // exact center of tab 1
+    public void TargetHitArbitrator_ResolvesContiguousTabsAndSeams(double x, double y, string expectedId, bool expectedExact)
+    {
+        var tabs = new FloatPixel.Core.Interaction.TargetHitBox[]
+        {
+            new("Media", 0, 0, 32, 30, IsInteractive: true, ZOrder: 0),
+            new("Web", 32, 0, 32, 30, IsInteractive: true, ZOrder: 0),
+        };
+
+        var decision = FloatPixel.Core.Interaction.TargetHitArbitrator.ResolveBestTarget(x, y, tabs);
+        Assert.Equal(expectedId, decision.TargetId);
+        Assert.Equal(expectedExact, decision.ExactHit);
+    }
+
+    [Fact]
+    public void TargetHitArbitrator_RespectsZOrder_Hidden_Ambiguity_AndPaintedClamp()
+    {
+        var container = new FloatPixel.Core.Interaction.TargetHitBox("IslandShell", 0, 0, 516, 288);
+        var expanded = FloatPixel.Core.Interaction.TargetHitArbitrator.ExpandClampedHitBounds(
+            new FloatPixel.Core.Interaction.TargetHitBox("CollapseDot", 2, 2, 10, 10),
+            padLeft: 7, padTop: 7, padRight: 7, padBottom: 7,
+            container);
+
+        Assert.Equal(0, expanded.Left);
+        Assert.Equal(0, expanded.Top);
+        Assert.Equal(19, expanded.Right);
+        Assert.Equal(19, expanded.Bottom);
+
+        // Nested higher-Z child beats parent tile cleanly; disabled child does not steal click
+        var nested = new FloatPixel.Core.Interaction.TargetHitBox[]
+        {
+            new("TileWifi", 0, 0, 110, 64, IsInteractive: true, ZOrder: 0),
+            new("WifiChevron", 82, 4, 24, 24, IsInteractive: true, ZOrder: 1),
+            new("HiddenBtn", 10, 10, 20, 20, IsInteractive: false, ZOrder: 5)
+        };
+        Assert.Equal("WifiChevron", FloatPixel.Core.Interaction.TargetHitArbitrator.ResolveBestTarget(90, 14, nested).TargetId);
+        Assert.Equal("TileWifi", FloatPixel.Core.Interaction.TargetHitArbitrator.ResolveBestTarget(15, 15, nested).TargetId);
+
+        // Equidistant ambiguity guard returns null rather than guessing
+        var close = new FloatPixel.Core.Interaction.TargetHitBox[]
+        {
+            new("Pin", 0, 0, 20, 20),
+            new("Remove", 28, 0, 20, 20)
+        };
+        var tie = FloatPixel.Core.Interaction.TargetHitArbitrator.ResolveBestTarget(24, 10, close, maxToleranceDip: 6.0, ambiguityMarginDip: 1.5);
+        Assert.Null(tie.TargetId);
+    }
 }

@@ -446,10 +446,11 @@ public partial class ClipboardPanelView : UserControl
         var btn = new System.Windows.Controls.Button
         {
             Style = iconBtnStyle,
-            Width = 20,
-            Height = 20,
+            Width = 24,
+            Height = 24,
+            Padding = new Thickness(2),
             ToolTip = tooltip,
-            Margin = new Thickness(2, 0, 0, 0)
+            Margin = new Thickness(0)
         };
         btn.Content = new System.Windows.Shapes.Path
         {

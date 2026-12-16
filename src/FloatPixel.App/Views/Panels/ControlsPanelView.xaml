@@ -56,7 +56,7 @@
                         <StackPanel VerticalAlignment="Center">
                             <Grid>
                                 <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" Data="{StaticResource Lucide_Wifi}"/>
-                                <Button x:Name="WifiChevronBtn" Style="{StaticResource IconTabBtnStyle}" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Center" Click="WifiChevronBtn_Click">
+                                <Button x:Name="WifiChevronBtn" Style="{StaticResource IconTabBtnStyle}" Width="24" Height="24" Padding="3" Margin="0,-3,-3,-3" HorizontalAlignment="Right" VerticalAlignment="Center" Click="WifiChevronBtn_Click">
                                     <Path Width="8" Height="8" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M9,6 L15,12 L9,18"/>
                                 </Button>
                             </Grid>
@@ -70,7 +70,7 @@
                         <StackPanel VerticalAlignment="Center">
                             <Grid>
                                 <Path Width="14" Height="14" Stretch="Uniform" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" HorizontalAlignment="Left" Data="{StaticResource Lucide_Bluetooth}"/>
-                                <Button x:Name="BluetoothChevronBtn" Style="{StaticResource IconTabBtnStyle}" Width="18" Height="18" HorizontalAlignment="Right" VerticalAlignment="Center" Click="BluetoothChevronBtn_Click">
+                                <Button x:Name="BluetoothChevronBtn" Style="{StaticResource IconTabBtnStyle}" Width="24" Height="24" Padding="3" Margin="0,-3,-3,-3" HorizontalAlignment="Right" VerticalAlignment="Center" Click="BluetoothChevronBtn_Click">
                                     <Path Width="8" Height="8" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M9,6 L15,12 L9,18"/>
                                 </Button>
                             </Grid>
@@ -151,7 +151,7 @@
 
                 <Grid Margin="0,0,0,8">
                     <TextBlock x:Name="OverlayTitleText" Text="Sound" Foreground="{StaticResource TextPrimaryBrush}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeSection}" VerticalAlignment="Center"/>
-                    <Button x:Name="OverlayCloseBtn" Style="{StaticResource IconTabBtnStyle}" Width="24" Height="24" HorizontalAlignment="Right" Click="OverlayCloseBtn_Click">
+                    <Button x:Name="OverlayCloseBtn" Style="{StaticResource IconTabBtnStyle}" Width="28" Height="28" Padding="2" HorizontalAlignment="Right" Click="OverlayCloseBtn_Click">
                         <Path Width="11" Height="11" Stretch="Uniform" Stroke="{StaticResource TextMutedBrush}" StrokeThickness="1.75" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="{StaticResource Lucide_X}"/>
                     </Button>
                 </Grid>
