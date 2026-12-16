@@ -291,26 +291,30 @@ public sealed class NotificationService
         string cacheKey = !string.IsNullOrWhiteSpace(aumid) ? aumid : appName;
         if (_appIconCache.TryGetValue(cacheKey, out var cached)) return cached;
 
-        try
+        // Packaged / UWP / MSIX AppDisplayInfo logo (try 96 -> 64 -> 48 px);
+        // Win32 / PWA icons are resolved via shell:AppsFolder\<AUMID> and Start Menu/Process fallback in UI.
+        foreach (int sz in new[] { 96, 64, 48 })
         {
-            var logoRef = n.AppInfo?.DisplayInfo?.GetLogo(new Windows.Foundation.Size(64, 64));
-            if (logoRef is null) return null;
+            try
+            {
+                var logoRef = n.AppInfo?.DisplayInfo?.GetLogo(new Windows.Foundation.Size(sz, sz));
+                if (logoRef is null) continue;
 
-            using var stream = await logoRef.OpenReadAsync();
-            if (stream.Size == 0 || stream.Size > 1024 * 1024) return null;
+                using var stream = await logoRef.OpenReadAsync();
+                if (stream.Size == 0 || stream.Size > 1024 * 1024) continue;
 
-            using var reader = new DataReader(stream.GetInputStreamAt(0));
-            uint len = (uint)stream.Size;
-            await reader.LoadAsync(len);
-            var bytes = new byte[len];
-            reader.ReadBytes(bytes);
-            _appIconCache[cacheKey] = bytes;
-            return bytes;
+                using var reader = new DataReader(stream.GetInputStreamAt(0));
+                uint len = (uint)stream.Size;
+                await reader.LoadAsync(len);
+                var bytes = new byte[len];
+                reader.ReadBytes(bytes);
+                _appIconCache[cacheKey] = bytes;
+                return bytes;
+            }
+            catch { }
         }
-        catch
-        {
-            return null;
-        }
+
+        return null;
     }
 
     public void Clear() => _items.Clear();

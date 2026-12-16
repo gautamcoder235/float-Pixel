@@ -395,6 +395,7 @@ public partial class MainWindow : Window
                 UpdateNotificationsBadge();
             }
         };
+        PanelNotifications.OpenNotificationRequested += (_, item) => OpenNotificationApp(item);
 
         PanelShelf.SendToPhoneClicked += (_, _) => OpenPanel(CardPanel.Deck);
         PanelShelf.AddFilesRequested += (_, paths) =>
@@ -1284,7 +1285,7 @@ public partial class MainWindow : Window
     {
         if (_isClipboardReadScheduled) return;
         _isClipboardReadScheduled = true;
-        Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, async () =>
+        _ = Dispatcher.InvokeAsync(async () =>
         {
             try
             {
@@ -1294,12 +1295,12 @@ public partial class MainWindow : Window
             {
                 _isClipboardReadScheduled = false;
             }
-        });
+        }, System.Windows.Threading.DispatcherPriority.Normal);
     }
 
     private async Task CaptureClipboardChangeAsync()
     {
-        int[] retryDelaysMs = [0, 35, 75, 140, 240];
+        int[] retryDelaysMs = [15, 45, 95, 180, 320];
         foreach (int delay in retryDelaysMs)
         {
             if (delay > 0) await Task.Delay(delay);
@@ -1311,8 +1312,6 @@ public partial class MainWindow : Window
                     _lastClipboardSequenceNumber = GetClipboardSequenceNumber();
                     return;
                 }
-                _lastClipboardSequenceNumber = GetClipboardSequenceNumber();
-                return;
             }
             catch (COMException)
             {
@@ -1324,13 +1323,36 @@ public partial class MainWindow : Window
             }
             catch
             {
-                return;
+                // Try remaining attempts with fallback readers
             }
         }
+
+        try
+        {
+            _lastClipboardSequenceNumber = GetClipboardSequenceNumber();
+        }
+        catch { }
     }
 
     private bool TryCaptureClipboardOnce()
     {
+        if (System.Windows.Clipboard.ContainsData("PNG") &&
+            System.Windows.Clipboard.GetData("PNG") is MemoryStream pngStream)
+        {
+            var pngBytes = pngStream.ToArray();
+            if (pngBytes.Length > 0)
+            {
+                var bmpInfo = LoadBitmap(pngBytes);
+                int w = bmpInfo?.PixelWidth ?? 0;
+                int h = bmpInfo?.PixelHeight ?? 0;
+                if (_clipboard.AddImage(pngBytes, w, h, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+                {
+                    PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                }
+                return true;
+            }
+        }
+
         if (System.Windows.Clipboard.ContainsImage())
         {
             var bmp = System.Windows.Clipboard.GetImage();
@@ -1347,7 +1369,23 @@ public partial class MainWindow : Window
                 return true;
             }
         }
-        else if (System.Windows.Clipboard.ContainsFileDropList())
+
+        if (System.Windows.Forms.Clipboard.ContainsImage())
+        {
+            using var wfImg = System.Windows.Forms.Clipboard.GetImage();
+            if (wfImg is not null)
+            {
+                using var ms = new MemoryStream();
+                wfImg.Save(ms, ImageFormat.Png);
+                if (_clipboard.AddImage(ms.ToArray(), wfImg.Width, wfImg.Height, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+                {
+                    PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                }
+                return true;
+            }
+        }
+
+        if (System.Windows.Clipboard.ContainsFileDropList())
         {
             var dropList = System.Windows.Clipboard.GetFileDropList();
             var files = dropList.Cast<string>().ToList();
@@ -1357,16 +1395,33 @@ public partial class MainWindow : Window
             }
             return true;
         }
-        else if (System.Windows.Clipboard.ContainsText(System.Windows.TextDataFormat.UnicodeText) || System.Windows.Clipboard.ContainsText())
+
+        if (System.Windows.Clipboard.ContainsText(System.Windows.TextDataFormat.UnicodeText) || System.Windows.Clipboard.ContainsText())
         {
             var text = System.Windows.Clipboard.ContainsText(System.Windows.TextDataFormat.UnicodeText)
                 ? System.Windows.Clipboard.GetText(System.Windows.TextDataFormat.UnicodeText)
                 : System.Windows.Clipboard.GetText();
-            if (_clipboard.AddText(text, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+            if (!string.IsNullOrWhiteSpace(text))
             {
-                PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                if (_clipboard.AddText(text, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+                {
+                    PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                }
+                return true;
             }
-            return true;
+        }
+
+        if (System.Windows.Forms.Clipboard.ContainsText())
+        {
+            var wfText = System.Windows.Forms.Clipboard.GetText();
+            if (!string.IsNullOrWhiteSpace(wfText))
+            {
+                if (_clipboard.AddText(wfText, _settings.ClipboardHistorySize, _settings.ClipboardKeepHours))
+                {
+                    PanelClipboard.Refresh(_clipboard, _clipFilter, _loc, _settings.ClipboardList);
+                }
+                return true;
+            }
         }
 
         return false;
@@ -3277,6 +3332,90 @@ public partial class MainWindow : Window
         }
         IslandAmbientArtImg.Source = null;
         IslandAmbientColorTint.Background = System.Windows.Media.Brushes.Transparent;
+    }
+
+    private void OpenNotificationApp(AppNotificationItem item)
+    {
+        _notifications.MarkAllRead();
+        UpdateNotificationsBadge();
+
+        string appName = item.AppName?.Trim() ?? string.Empty;
+        string? aumid = item.AppAumid?.Trim();
+
+        if (string.Equals(appName, "Float Pixel", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(appName, "NotchPixel", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.Equals(item.Title, _loc.T("Focus timer"), StringComparison.OrdinalIgnoreCase))
+            {
+                OpenPanel(CardPanel.Widgets, expandIfCollapsed: true);
+            }
+            return;
+        }
+
+        SetExpanded(false);
+
+        try
+        {
+            string appNorm = ShortcutVisualHelper.NormalizeToken(appName);
+            if (appNorm.Length >= 2)
+            {
+                var openWindows = _windowEnumerator.EnumerateWindows();
+                var matchingWin = openWindows.FirstOrDefault(w =>
+                {
+                    string titleNorm = ShortcutVisualHelper.NormalizeToken(w.Title);
+                    return titleNorm.Contains(appNorm, StringComparison.OrdinalIgnoreCase);
+                });
+                if (matchingWin is not null)
+                {
+                    _windowEnumerator.ActivateWindow(matchingWin.Hwnd);
+                    return;
+                }
+
+                // Also match by running process executable name (e.g., chrome / spotify / discord / Code)
+                foreach (var proc in Process.GetProcesses())
+                {
+                    try
+                    {
+                        string pNorm = ShortcutVisualHelper.NormalizeToken(proc.ProcessName);
+                        if (proc.MainWindowHandle != IntPtr.Zero &&
+                            (pNorm.Equals(appNorm, StringComparison.OrdinalIgnoreCase) ||
+                             (appNorm.Length >= 3 && (pNorm.Contains(appNorm, StringComparison.OrdinalIgnoreCase) ||
+                                                      appNorm.Contains(pNorm, StringComparison.OrdinalIgnoreCase)))))
+                        {
+                            _windowEnumerator.ActivateWindow(proc.MainWindowHandle);
+                            return;
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        proc.Dispose();
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(aumid))
+            {
+                if (File.Exists(aumid))
+                {
+                    Process.Start(new ProcessStartInfo(aumid) { UseShellExecute = true });
+                    return;
+                }
+                Process.Start(new ProcessStartInfo("explorer.exe", $"shell:AppsFolder\\{aumid}") { UseShellExecute = true });
+                return;
+            }
+
+            if (!string.IsNullOrWhiteSpace(appName))
+            {
+                string? lnk = ShortcutVisualHelper.FindMatchingStartMenuShortcut(appName);
+                if (!string.IsNullOrWhiteSpace(lnk))
+                {
+                    Process.Start(new ProcessStartInfo(lnk) { UseShellExecute = true });
+                    return;
+                }
+            }
+        }
+        catch { }
     }
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();

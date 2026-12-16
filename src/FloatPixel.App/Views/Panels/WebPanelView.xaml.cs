@@ -134,9 +134,8 @@ public partial class WebPanelView : UserControl
                 Width = 34,
                 Height = 34,
                 CornerRadius = new CornerRadius(9),
-                Background = new SolidColorBrush(Color.FromArgb(0x44, 0x00, 0x00, 0x00)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(1),
+                Background = System.Windows.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 10, 0),
                 ClipToBounds = true
@@ -206,16 +205,8 @@ public partial class WebPanelView : UserControl
                 Text = pin.Name,
                 Foreground = whiteBrush,
                 FontWeight = FontWeights.SemiBold,
-                FontSize = 13,
+                FontSize = 13.5,
                 TextTrimming = TextTrimming.CharacterEllipsis
-            });
-            textCol.Children.Add(new TextBlock
-            {
-                Text = pin.Url.Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase).TrimEnd('/'),
-                Foreground = new SolidColorBrush(Color.FromArgb(0xDC, 0xFF, 0xFF, 0xFF)),
-                FontSize = 10.5,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(0, 1, 0, 0)
             });
             Grid.SetColumn(textCol, 1);
             contentRow.Children.Add(textCol);

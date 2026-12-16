@@ -40,8 +40,8 @@
             <Button x:Name="OpenAgentsSettingsBtn" Content="AI agents settings" Style="{StaticResource PillBtnStyle}" Padding="12,5" FontSize="11.5" HorizontalAlignment="Center" Click="OpenAgentsSettingsBtn_Click"/>
         </StackPanel>
 
-        <ScrollViewer x:Name="AgentsScroll" Grid.Row="1" MaxHeight="170" Style="{StaticResource HiddenScrollViewer}">
-            <StackPanel x:Name="AgentsListPanel"/>
+        <ScrollViewer x:Name="AgentsScroll" Grid.Row="1" MaxHeight="172" Style="{StaticResource HiddenScrollViewer}">
+            <StackPanel x:Name="AgentsListPanel" Margin="4,2,4,4" ClipToBounds="False"/>
         </ScrollViewer>
     </Grid>
 </UserControl>

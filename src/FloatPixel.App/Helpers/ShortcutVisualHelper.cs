@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net.Http;
@@ -25,6 +27,27 @@ public sealed record ShortcutBrandPalette(
 public static class ShortcutVisualHelper
 {
     private static readonly HttpClient FaviconHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static readonly ConcurrentDictionary<string, (BitmapSource? Icon, Color? Color)> AppIconCache = new(StringComparer.OrdinalIgnoreCase);
+    private static BitmapImage? _bundledAppLogo;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeSize { public int cx; public int cy; }
+
+    [ComImport]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b")]
+    private interface IShellItemImageFactory
+    {
+        [PreserveSig]
+        int GetImage(NativeSize size, int flags, out IntPtr phbm);
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern int SHCreateItemFromParsingName(
+        [MarshalAs(UnmanagedType.LPWStr)] string pszPath,
+        IntPtr pbc,
+        [MarshalAs(UnmanagedType.LPStruct)] Guid riid,
+        [MarshalAs(UnmanagedType.Interface)] out IShellItemImageFactory ppv);
 
     private static string FaviconCacheDir => Path.Combine(SettingsStore.AppDataDirectory, "cache", "favicons");
 
@@ -46,9 +69,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("music.youtube") || haystack.Contains("yt music"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x5C, 0x26, 0x32),
-                Color.FromRgb(0x3B, 0x1A, 0x22),
-                Color.FromRgb(0x22, 0x12, 0x16),
+                Color.FromRgb(0x64, 0x2B, 0x37),
+                Color.FromRgb(0x4B, 0x21, 0x2B),
+                Color.FromRgb(0x36, 0x19, 0x21),
                 Color.FromRgb(0xE8, 0x64, 0x7A),
                 YouTubeMusicGeo,
                 "YM");
@@ -57,9 +80,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("youtube.com") || haystack.Contains("youtu.be") || haystack.Contains("youtube"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x5A, 0x26, 0x28),
-                Color.FromRgb(0x39, 0x1A, 0x1C),
-                Color.FromRgb(0x21, 0x11, 0x13),
+                Color.FromRgb(0x62, 0x2A, 0x2C),
+                Color.FromRgb(0x4A, 0x21, 0x23),
+                Color.FromRgb(0x35, 0x18, 0x1A),
                 Color.FromRgb(0xE5, 0x5E, 0x5E),
                 YouTubePlayGeo,
                 "YT");
@@ -68,9 +91,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("spotify"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x22, 0x54, 0x3B),
-                Color.FromRgb(0x18, 0x38, 0x28),
-                Color.FromRgb(0x10, 0x22, 0x19),
+                Color.FromRgb(0x26, 0x5B, 0x40),
+                Color.FromRgb(0x1E, 0x47, 0x32),
+                Color.FromRgb(0x17, 0x34, 0x25),
                 Color.FromRgb(0x58, 0xD6, 0x8D),
                 SpotifyWavesGeo,
                 "S");
@@ -79,9 +102,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("discord"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x34, 0x3B, 0x6E),
-                Color.FromRgb(0x23, 0x28, 0x4A),
-                Color.FromRgb(0x16, 0x19, 0x2E),
+                Color.FromRgb(0x3B, 0x42, 0x78),
+                Color.FromRgb(0x2E, 0x34, 0x5F),
+                Color.FromRgb(0x23, 0x28, 0x48),
                 Color.FromRgb(0x88, 0x94, 0xEE),
                 null,
                 "D");
@@ -90,9 +113,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("twitch"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x48, 0x2F, 0x6E),
-                Color.FromRgb(0x2F, 0x20, 0x48),
-                Color.FromRgb(0x1D, 0x15, 0x2C),
+                Color.FromRgb(0x4E, 0x34, 0x76),
+                Color.FromRgb(0x3C, 0x28, 0x5B),
+                Color.FromRgb(0x2C, 0x1E, 0x44),
                 Color.FromRgb(0xAA, 0x88, 0xEC),
                 null,
                 "T");
@@ -101,9 +124,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("chatgpt") || haystack.Contains("openai"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x1F, 0x54, 0x48),
-                Color.FromRgb(0x16, 0x38, 0x30),
-                Color.FromRgb(0x10, 0x23, 0x1E),
+                Color.FromRgb(0x23, 0x5A, 0x4E),
+                Color.FromRgb(0x1B, 0x46, 0x3C),
+                Color.FromRgb(0x15, 0x34, 0x2D),
                 Color.FromRgb(0x5A, 0xCE, 0xB2),
                 null,
                 "AI");
@@ -112,9 +135,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("github"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x30, 0x38, 0x52),
-                Color.FromRgb(0x21, 0x26, 0x38),
-                Color.FromRgb(0x16, 0x1A, 0x26),
+                Color.FromRgb(0x36, 0x3F, 0x5B),
+                Color.FromRgb(0x2A, 0x31, 0x48),
+                Color.FromRgb(0x20, 0x25, 0x38),
                 Color.FromRgb(0x8A, 0x9D, 0xCA),
                 null,
                 "GH");
@@ -123,9 +146,9 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("netflix"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x59, 0x23, 0x28),
-                Color.FromRgb(0x38, 0x17, 0x1B),
-                Color.FromRgb(0x21, 0x10, 0x13),
+                Color.FromRgb(0x61, 0x27, 0x2C),
+                Color.FromRgb(0x49, 0x1E, 0x22),
+                Color.FromRgb(0x34, 0x16, 0x1A),
                 Color.FromRgb(0xDF, 0x5E, 0x68),
                 null,
                 "N");
@@ -133,7 +156,7 @@ public static class ShortcutVisualHelper
 
         Color seed = TryParseBrightSeed(hintHex, out var parsed)
             ? parsed
-            : FromHue((Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(haystack)) % 360), 0.50, 0.36);
+            : FromHue((Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(haystack)) % 360), 0.48, 0.38);
 
         return PaletteFromBrightColor(seed, mono);
     }
@@ -141,10 +164,10 @@ public static class ShortcutVisualHelper
     public static ShortcutBrandPalette PaletteFromBrightColor(Color seed, string monogram)
     {
         RgbToHsv(seed, out double h, out double s, out _);
-        double mutedSat = Math.Clamp(s > 0.05 ? s * 0.54 : 0.40, 0.30, 0.56);
-        Color start = FromHue(h, mutedSat, 0.36);
-        Color mid = FromHue((h + 5) % 360, Math.Clamp(mutedSat * 0.90, 0.26, 0.50), 0.24);
-        Color end = FromHue((h + 12) % 360, Math.Clamp(mutedSat * 0.82, 0.22, 0.44), 0.14);
+        double mutedSat = Math.Clamp(s > 0.05 ? s * 0.52 : 0.38, 0.28, 0.54);
+        Color start = FromHue(h, mutedSat, 0.39);
+        Color mid = FromHue((h + 5) % 360, Math.Clamp(mutedSat * 0.90, 0.25, 0.48), 0.30);
+        Color end = FromHue((h + 12) % 360, Math.Clamp(mutedSat * 0.84, 0.22, 0.42), 0.22);
         Color glow = FromHue(h, Math.Clamp(Math.Max(s, 0.55) * 0.78, 0.48, 0.78), 0.86);
         return new ShortcutBrandPalette(start, mid, end, glow, null, monogram);
     }
@@ -299,6 +322,251 @@ public static class ShortcutVisualHelper
 
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr hObject);
+
+    public static (BitmapSource? IconImage, Color? DominantColor) ResolveAppNotificationVisual(string? appName, string? appAumid)
+    {
+        string key = $"{appAumid?.Trim()}|{appName?.Trim()}";
+        if (string.IsNullOrWhiteSpace(key.Replace("|", string.Empty)))
+        {
+            return (null, null);
+        }
+
+        if (AppIconCache.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var resolved = ResolveAppNotificationVisualUncached(appName, appAumid);
+        if (resolved.IconImage is not null)
+        {
+            AppIconCache.TryAdd(key, resolved);
+        }
+        return resolved;
+    }
+
+    private static (BitmapSource? IconImage, Color? DominantColor) ResolveAppNotificationVisualUncached(string? appName, string? appAumid)
+    {
+        string cleanName = (appName ?? string.Empty).Trim();
+        if (string.Equals(cleanName, "Float Pixel", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(cleanName, "NotchPixel", StringComparison.OrdinalIgnoreCase))
+        {
+            _bundledAppLogo ??= LoadPackLogo();
+            if (_bundledAppLogo is not null)
+            {
+                return (_bundledAppLogo, Color.FromRgb(0x22, 0xC5, 0x5E));
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(appAumid))
+        {
+            // 1. Direct .exe AUMID / path
+            if (File.Exists(appAumid))
+            {
+                var exeVis = ExtractExecutableVisual(appAumid);
+                if (exeVis.IconImage is not null) return exeVis;
+            }
+
+            // 2. Shell AppsFolder lookup handles UWP, MSIX, Chrome/Edge PWAs & registered Win32 AUMIDs
+            var appsFolderVis = TryExtractShellItemIcon($"shell:AppsFolder\\{appAumid}", 96);
+            if (appsFolderVis.IconImage is not null) return appsFolderVis;
+        }
+
+        // 3. Start Menu shortcut (.lnk) match by app display name
+        if (!string.IsNullOrWhiteSpace(cleanName))
+        {
+            string? lnkPath = FindMatchingStartMenuShortcut(cleanName);
+            if (!string.IsNullOrWhiteSpace(lnkPath))
+            {
+                var lnkVis = TryExtractShellItemIcon(lnkPath, 96);
+                if (lnkVis.IconImage is not null) return lnkVis;
+            }
+
+            // 4. Running process executable match by app name
+            string normalizedApp = NormalizeToken(cleanName);
+            if (normalizedApp.Length >= 3)
+            {
+                foreach (var proc in Process.GetProcesses())
+                {
+                    try
+                    {
+                        string pNorm = NormalizeToken(proc.ProcessName);
+                        if (pNorm.Equals(normalizedApp, StringComparison.OrdinalIgnoreCase) ||
+                            pNorm.Contains(normalizedApp, StringComparison.OrdinalIgnoreCase) ||
+                            normalizedApp.Contains(pNorm, StringComparison.OrdinalIgnoreCase))
+                        {
+                            string? exePath = proc.MainModule?.FileName;
+                            if (!string.IsNullOrWhiteSpace(exePath) && File.Exists(exePath))
+                            {
+                                var procVis = ExtractExecutableVisual(exePath);
+                                if (procVis.IconImage is not null) return procVis;
+                            }
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        proc.Dispose();
+                    }
+                }
+            }
+        }
+
+        return (null, null);
+    }
+
+    private static BitmapImage? LoadPackLogo()
+    {
+        try
+        {
+            var bmp = new BitmapImage(new Uri("pack://application:,,,/Assets/logo-128.png"));
+            bmp.Freeze();
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static string NormalizeToken(string text)
+        => string.Concat(text.Where(char.IsLetterOrDigit)).ToLowerInvariant();
+
+    public static string? FindMatchingStartMenuShortcut(string appName)
+    {
+        string targetNorm = NormalizeToken(appName);
+        if (targetNorm.Length < 2) return null;
+
+        string[] roots =
+        [
+            Environment.GetFolderPath(Environment.SpecialFolder.Programs),
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms)
+        ];
+
+        string? partialMatch = null;
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
+            try
+            {
+                foreach (var lnk in Directory.EnumerateFiles(root, "*.lnk", SearchOption.AllDirectories))
+                {
+                    string stem = Path.GetFileNameWithoutExtension(lnk);
+                    string stemNorm = NormalizeToken(stem);
+                    if (string.Equals(stemNorm, targetNorm, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return lnk;
+                    }
+                    if (partialMatch is null && stemNorm.Length >= 3 &&
+                        (stemNorm.Contains(targetNorm, StringComparison.OrdinalIgnoreCase) ||
+                         targetNorm.Contains(stemNorm, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        partialMatch = lnk;
+                    }
+                }
+            }
+            catch { }
+        }
+        return partialMatch;
+    }
+
+    private static (BitmapSource? IconImage, Color? DominantColor) TryExtractShellItemIcon(string parsingPath, int size)
+    {
+        IShellItemImageFactory? factory = null;
+        IntPtr hBitmap = IntPtr.Zero;
+        try
+        {
+            var iid = typeof(IShellItemImageFactory).GUID;
+            int hr = SHCreateItemFromParsingName(parsingPath, IntPtr.Zero, iid, out factory);
+            if (hr != 0 || factory is null) return (null, null);
+
+            const int SIIGBF_BIGGERSIZEOK = 0x01;
+            const int SIIGBF_ICONONLY = 0x04;
+            var sz = new NativeSize { cx = size, cy = size };
+            hr = factory.GetImage(sz, SIIGBF_ICONONLY | SIIGBF_BIGGERSIZEOK, out hBitmap);
+            if (hr != 0 || hBitmap == IntPtr.Zero)
+            {
+                hr = factory.GetImage(sz, SIIGBF_BIGGERSIZEOK, out hBitmap);
+            }
+            if (hr != 0 || hBitmap == IntPtr.Zero) return (null, null);
+
+            var src = Imaging.CreateBitmapSourceFromHBitmap(
+                hBitmap,
+                IntPtr.Zero,
+                Int32Rect.Empty,
+                BitmapSizeOptions.FromEmptyOptions());
+            src.Freeze();
+            var dom = SampleBitmapSourceColor(src);
+            return (src, dom);
+        }
+        catch
+        {
+            return (null, null);
+        }
+        finally
+        {
+            if (hBitmap != IntPtr.Zero) DeleteObject(hBitmap);
+            if (factory is not null && Marshal.IsComObject(factory))
+            {
+                Marshal.ReleaseComObject(factory);
+            }
+        }
+    }
+
+    public static Color? SampleBitmapSourceColor(BitmapSource source)
+    {
+        try
+        {
+            var converted = source.Format == PixelFormats.Bgra32
+                ? source
+                : new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+
+            int w = converted.PixelWidth;
+            int h = converted.PixelHeight;
+            if (w <= 0 || h <= 0) return null;
+
+            int stride = w * 4;
+            var pixels = new byte[h * stride];
+            converted.CopyPixels(pixels, stride, 0);
+
+            long rSum = 0, gSum = 0, bSum = 0, weightSum = 0;
+            int stepX = Math.Max(1, w / 12);
+            int stepY = Math.Max(1, h / 12);
+
+            for (int y = 0; y < h; y += stepY)
+            {
+                int rowOffset = y * stride;
+                for (int x = 0; x < w; x += stepX)
+                {
+                    int idx = rowOffset + x * 4;
+                    byte b = pixels[idx];
+                    byte g = pixels[idx + 1];
+                    byte r = pixels[idx + 2];
+                    byte a = pixels[idx + 3];
+                    if (a < 120) continue;
+                    int maxC = Math.Max(r, Math.Max(g, b));
+                    int minC = Math.Min(r, Math.Min(g, b));
+                    int sat = maxC - minC;
+                    if (maxC < 30 || (maxC > 245 && minC > 235)) continue;
+
+                    int weight = 1 + (sat * 3) / 64;
+                    rSum += r * weight;
+                    gSum += g * weight;
+                    bSum += b * weight;
+                    weightSum += weight;
+                }
+            }
+
+            if (weightSum <= 0) return null;
+            return Color.FromRgb(
+                (byte)Math.Clamp(rSum / weightSum, 0, 255),
+                (byte)Math.Clamp(gSum / weightSum, 0, 255),
+                (byte)Math.Clamp(bSum / weightSum, 0, 255));
+        }
+        catch
+        {
+            return null;
+        }
+    }
 
     public static (BitmapSource? IconImage, Color? DominantColor) ExtractExecutableVisual(string path)
     {

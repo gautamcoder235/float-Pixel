@@ -93,24 +93,24 @@ public partial class WidgetsPanelView : UserControl
         AllWidgetsHiddenText.Text = loc.T("All widgets are turned off");
         AllWidgetsHiddenText.Visibility = (!anyTop && !anyBottom) ? Visibility.Visible : Visibility.Collapsed;
 
-        // Relative ratios per size option
-        var (colLeftStar, colRightStar, rowTopStar, rowBottomStar, gapPx) = mode switch
+        // Uniform symmetric 2x2 ratios (avoiding card-size irregularity across S/M/L modes)
+        double gapPx = mode switch
         {
-            "Compact" => (1.02, 0.98, 1.00, 1.00, 7.0),
-            "Large" => (1.20, 0.96, 1.15, 0.85, 8.0),
-            _ => (1.14, 0.98, 1.08, 0.92, 8.0)
+            "Compact" => 8.0,
+            "Large" => 8.0,
+            _ => 8.0
         };
 
-        RowTopDef.Height = anyTop ? new GridLength(rowTopStar, GridUnitType.Star) : new GridLength(0);
+        RowTopDef.Height = anyTop ? new GridLength(1.0, GridUnitType.Star) : new GridLength(0);
         RowGapDef.Height = (anyTop && anyBottom) ? new GridLength(gapPx) : new GridLength(0);
-        RowBottomDef.Height = anyBottom ? new GridLength(rowBottomStar, GridUnitType.Star) : new GridLength(0);
+        RowBottomDef.Height = anyBottom ? new GridLength(1.0, GridUnitType.Star) : new GridLength(0);
 
         bool needSplitCols = (showDate && showTimer) || (showWeather && showStats);
         if (needSplitCols)
         {
-            ColLeftDef.Width = new GridLength(colLeftStar, GridUnitType.Star);
+            ColLeftDef.Width = new GridLength(1.0, GridUnitType.Star);
             ColGapDef.Width = new GridLength(gapPx);
-            ColRightDef.Width = new GridLength(colRightStar, GridUnitType.Star);
+            ColRightDef.Width = new GridLength(1.0, GridUnitType.Star);
         }
         else
         {
@@ -125,75 +125,70 @@ public partial class WidgetsPanelView : UserControl
         PlaceCard(WeatherCardHost, 2, 0, showStats ? 1 : (needSplitCols ? 3 : 1));
         PlaceCard(StatsCard, 2, showWeather ? 2 : 0, showWeather ? 1 : (needSplitCols ? 3 : 1));
 
-        // Position enlarged center bell button proportionally near the grid split intersection
-        bool showCenterBell = anyTop && anyBottom;
+        // Dead-center notification bell aligned strictly to the symmetric 2x2 crosshair
+        bool showCenterBell = anyTop && anyBottom && needSplitCols;
         CenterBellBtn.Visibility = showCenterBell ? Visibility.Visible : Visibility.Collapsed;
-        if (needSplitCols && showCenterBell)
-        {
-            double bellShiftX = ((colLeftStar - colRightStar) / Math.Max(0.2, colLeftStar + colRightStar)) * 115.0;
-            double bellShiftY = ((rowTopStar - rowBottomStar) / Math.Max(0.2, rowTopStar + rowBottomStar)) * 45.0;
-            CenterBellBtn.RenderTransform = new TranslateTransform(Math.Round(bellShiftX), Math.Round(bellShiftY));
-        }
+        CenterBellBtn.RenderTransform = null;
 
-        // Proportional fonts, paddings & radial ring sizing per size mode
+        // Proportional fonts, paddings & radial ring sizing per size mode (same outer card geometry)
         switch (mode)
         {
             case "Compact":
-                _timerRingSize = 54.0;
-                _timerRingStroke = 4.0;
+                _timerRingSize = 50.0;
+                _timerRingStroke = 3.5;
                 CalDayNum.FontSize = 19;
                 CalDayName.FontSize = 9.5;
                 CalMonthName.FontSize = 9;
-                TimerText.FontSize = 11.5;
+                TimerText.FontSize = 10.5;
                 FocusTitleText.FontSize = 11.5;
                 TimerSubText.FontSize = 9.5;
                 WeatherTempText.FontSize = 22;
                 WeatherCondText.FontSize = 11;
                 WeatherHiLoText.FontSize = 9.5;
-                DateCard.Padding = new Thickness(10, 7, 16, 6);
-                TimerCard.Padding = new Thickness(14, 6, 10, 6);
-                StatsCard.Padding = new Thickness(14, 6, 10, 6);
+                DateCard.Padding = new Thickness(12, 8, 16, 8);
+                TimerCard.Padding = new Thickness(15, 6, 11, 6);
+                StatsCard.Padding = new Thickness(16, 8, 11, 8);
                 break;
 
             case "Large":
-                _timerRingSize = 64.0;
-                _timerRingStroke = 4.8;
+                _timerRingSize = 60.0;
+                _timerRingStroke = 4.5;
                 CalDayNum.FontSize = 26;
                 CalDayName.FontSize = 11;
                 CalMonthName.FontSize = 10.5;
-                TimerText.FontSize = 13;
+                TimerText.FontSize = 12.5;
                 FocusTitleText.FontSize = 13;
                 TimerSubText.FontSize = 10.5;
                 WeatherTempText.FontSize = 29;
                 WeatherCondText.FontSize = 12.5;
                 WeatherHiLoText.FontSize = 10.5;
-                DateCard.Padding = new Thickness(13, 10, 18, 9);
-                TimerCard.Padding = new Thickness(14, 8, 10, 8);
-                StatsCard.Padding = new Thickness(15, 8, 10, 8);
+                DateCard.Padding = new Thickness(12, 9, 16, 8);
+                TimerCard.Padding = new Thickness(15, 6, 11, 6);
+                StatsCard.Padding = new Thickness(16, 8, 11, 8);
                 break;
 
             default: // Balanced
-                _timerRingSize = 64.0;
-                _timerRingStroke = 4.5;
+                _timerRingSize = 56.0;
+                _timerRingStroke = 4.0;
                 CalDayNum.FontSize = 23;
                 CalDayName.FontSize = 10.5;
                 CalMonthName.FontSize = 10;
-                TimerText.FontSize = 12.5;
+                TimerText.FontSize = 11.5;
                 FocusTitleText.FontSize = 12.5;
                 TimerSubText.FontSize = 10.5;
                 WeatherTempText.FontSize = 26;
                 WeatherCondText.FontSize = 12;
                 WeatherHiLoText.FontSize = 10.5;
-                DateCard.Padding = new Thickness(12, 9, 18, 8);
-                TimerCard.Padding = new Thickness(15, 8, 11, 8);
-                StatsCard.Padding = new Thickness(16, 8, 11, 7);
+                DateCard.Padding = new Thickness(12, 9, 16, 8);
+                TimerCard.Padding = new Thickness(15, 6, 11, 6);
+                StatsCard.Padding = new Thickness(16, 8, 11, 8);
                 break;
         }
 
         TimerRingHost.Width = _timerRingSize;
         TimerRingHost.Height = _timerRingSize;
-        TimerTrackEllipse.Width = _timerRingSize;
-        TimerTrackEllipse.Height = _timerRingSize;
+        TimerTrackEllipse.Width = _timerRingSize - 2.0;
+        TimerTrackEllipse.Height = _timerRingSize - 2.0;
         TimerTrackEllipse.StrokeThickness = _timerRingStroke;
         TimerProgressArc.Width = _timerRingSize;
         TimerProgressArc.Height = _timerRingSize;
@@ -464,7 +459,7 @@ public partial class WidgetsPanelView : UserControl
         }
 
         double center = size / 2.0;
-        double radius = (size - strokeThickness) / 2.0;
+        double radius = (size - strokeThickness) / 2.0 - 1.0;
 
         if (progress >= 0.9999)
         {

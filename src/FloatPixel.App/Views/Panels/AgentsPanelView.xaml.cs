@@ -117,76 +117,169 @@ public partial class AgentsPanelView : UserControl
 
         if (empty) return;
 
-        var bg = (Brush)System.Windows.Application.Current.FindResource("CardSurfaceBrush");
-        var hoverBg = (Brush)System.Windows.Application.Current.FindResource("TileHoverBrush");
-        var border = (Brush)System.Windows.Application.Current.FindResource("AgentCardBorderBrush");
         var cardRadius = (CornerRadius)System.Windows.Application.Current.FindResource("RadiusCard");
         var white = (Brush)System.Windows.Application.Current.FindResource("TextPrimaryBrush");
         var accent = (Brush)System.Windows.Application.Current.FindResource("ActiveAccentBrush");
         var statusBlue = (Brush)System.Windows.Application.Current.FindResource("AgentStatusBlueBrush");
         var muted = (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
         var subtle = (Brush)System.Windows.Application.Current.FindResource("TextSubtleBrush");
-        var mono = (FontFamily)System.Windows.Application.Current.FindResource("ActiveMonoFont");
+        var mono = (FontFamily)System.Windows.Application.Current.FindResource("ActiveTimeFont");
 
         foreach (var ag in active)
         {
-            Brush stateDotBrush = ag.State switch
+            System.Windows.Media.Color dotColor = ag.State switch
             {
-                AgentState.Waiting => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B)),
-                AgentState.Error => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44)),
-                AgentState.Done => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x71, 0x71, 0x7A)),
-                _ => accent
+                AgentState.Waiting => System.Windows.Media.Color.FromRgb(0xF5, 0x9E, 0x0B),
+                AgentState.Error => System.Windows.Media.Color.FromRgb(0xEF, 0x44, 0x44),
+                AgentState.Done => System.Windows.Media.Color.FromRgb(0x94, 0xA3, 0xB8),
+                _ => System.Windows.Media.Color.FromRgb(0x38, 0xBD, 0xF8)
             };
+            Brush stateDotBrush = new SolidColorBrush(dotColor);
+            stateDotBrush.Freeze();
 
             Brush actionFg = ag.State switch
             {
-                AgentState.Waiting => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFC, 0xD3, 0x4D)),
+                AgentState.Waiting => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFD, 0xE6, 0x8A)),
                 AgentState.Error => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFC, 0xA5, 0xA5)),
                 AgentState.Done => muted,
-                _ => statusBlue
+                _ => new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x93, 0xC5, 0xFD))
             };
+            if (actionFg is SolidColorBrush sAction && !sAction.IsFrozen) sAction.Freeze();
+
+            string seedHex = ag.State == AgentState.Waiting
+                ? "#F59E0B"
+                : ag.Kind switch
+                {
+                    AgentKind.Claude => "#E07A4B",
+                    AgentKind.Codex => "#10B981",
+                    AgentKind.Antigravity => "#6366F1",
+                    _ => "#38BDF8"
+                };
+            var palette = ShortcutVisualHelper.ResolveBrandStyle(ag.Name, ag.Name, seedHex);
+            var (agentIconBmp, _) = ShortcutVisualHelper.ResolveAppNotificationVisual(ag.Name, null);
+
+            var cardHost = new Grid
+            {
+                Margin = new Thickness(0, 0, 0, 9),
+                ClipToBounds = false
+            };
+
+            var glowHalo = new Border
+            {
+                Margin = new Thickness(-6),
+                CornerRadius = new CornerRadius(17),
+                Background = ShortcutVisualHelper.CreateHoverGlowBrush(ag.State == AgentState.Waiting ? dotColor : palette.Glow),
+                Opacity = 0.0,
+                IsHitTestVisible = false
+            };
+            cardHost.Children.Add(glowHalo);
+
+            var cardScale = new ScaleTransform(1.0, 1.0);
+            var rowBorderBrush = ag.State == AgentState.Waiting
+                ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x7A, 0xF5, 0x9E, 0x0B))
+                : new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
+            rowBorderBrush.Freeze();
 
             var row = new Border
             {
-                Background = bg,
-                BorderBrush = ag.State == AgentState.Waiting
-                    ? new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x70, 0xF5, 0x9E, 0x0B))
-                    : border,
+                Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End),
+                BorderBrush = rowBorderBrush,
                 BorderThickness = new Thickness(1),
                 CornerRadius = cardRadius,
-                Padding = new Thickness(12, 9, 12, 9),
-                Margin = new Thickness(0, 0, 0, 8),
+                ClipToBounds = true,
                 Cursor = ag.WindowHwnd != IntPtr.Zero ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow,
+                RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+                RenderTransform = cardScale,
                 ToolTip = ag.WindowHwnd != IntPtr.Zero
                     ? $"{ag.Name} — {loc.T("Open its window")}"
                     : $"{ag.Name} · {loc.T(ag.Status)}"
             };
 
-            if (ag.WindowHwnd != IntPtr.Zero)
+            var cardLayer = new Grid();
+            var sheen = new Border
             {
-                IntPtr hwnd = ag.WindowHwnd;
-                row.MouseEnter += (_, _) => row.Background = hoverBg;
-                row.MouseLeave += (_, _) => row.Background = bg;
-                row.MouseLeftButtonUp += (_, _) => FocusAgentWindowRequested?.Invoke(this, hwnd);
-            }
+                IsHitTestVisible = false,
+                Opacity = 0.0,
+                Background = new LinearGradientBrush(
+                    System.Windows.Media.Color.FromArgb(0x2E, 0xFF, 0xFF, 0xFF),
+                    System.Windows.Media.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
+                    new System.Windows.Point(0, 0),
+                    new System.Windows.Point(0.9, 0.8))
+            };
+            cardLayer.Children.Add(sheen);
 
-            var outer = new StackPanel();
+            var contentRow = new Grid { Margin = new Thickness(11, 9, 11, 9) };
+            contentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            contentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            // Row 1: State Dot + Workspace + Agent Badge | State Label + Timer
-            var topGrid = new Grid();
-            topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            var dot = new System.Windows.Shapes.Ellipse
+            // Left Large Agent Avatar + Live State Indicator Dot
+            var avatarHost = new Grid
             {
-                Width = 8,
-                Height = 8,
-                Fill = stateDotBrush,
-                Margin = new Thickness(0, 0, 9, 0),
+                Width = 40,
+                Height = 40,
+                Margin = new Thickness(0, 0, 11, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            topGrid.Children.Add(dot);
+            var avatarBox = new Border
+            {
+                Width = 40,
+                Height = 40,
+                CornerRadius = new CornerRadius(11),
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x36, 0x00, 0x00, 0x00)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1)
+            };
+            if (agentIconBmp is not null)
+            {
+                var iconImg = new System.Windows.Controls.Image
+                {
+                    Source = agentIconBmp,
+                    Stretch = Stretch.Uniform,
+                    Margin = new Thickness(4),
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                RenderOptions.SetBitmapScalingMode(iconImg, BitmapScalingMode.HighQuality);
+                avatarBox.Child = iconImg;
+            }
+            else if (System.Windows.Application.Current.TryFindResource("Lucide_Terminal") is Geometry termGeo)
+            {
+                avatarBox.Child = new System.Windows.Shapes.Path
+                {
+                    Width = 18,
+                    Height = 18,
+                    Stretch = Stretch.Uniform,
+                    Stroke = white,
+                    StrokeThickness = 1.8,
+                    Data = termGeo,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            }
+            avatarHost.Children.Add(avatarBox);
+
+            var badgeDot = new Border
+            {
+                Width = 11,
+                Height = 11,
+                CornerRadius = new CornerRadius(999),
+                Background = stateDotBrush,
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x10, 0x12, 0x18)),
+                BorderThickness = new Thickness(2),
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(0, 0, -2, -2)
+            };
+            avatarHost.Children.Add(badgeDot);
+            contentRow.Children.Add(avatarHost);
+
+            var outer = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(outer, 1);
+
+            // Row 1: Workspace + Agent Name Tag | Status Pill + Elapsed Timer
+            var topGrid = new Grid();
+            topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            topGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             var titleWrap = new StackPanel
             {
@@ -199,13 +292,15 @@ public partial class AgentsPanelView : UserControl
                 Foreground = white,
                 FontWeight = FontWeights.SemiBold,
                 FontSize = 13,
-                MaxWidth = 175,
+                MaxWidth = 160,
                 TextTrimming = TextTrimming.CharacterEllipsis,
                 VerticalAlignment = VerticalAlignment.Center
             });
             titleWrap.Children.Add(new Border
             {
-                Background = (Brush)System.Windows.Application.Current.FindResource("PillBgBrush"),
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x2E, 0x00, 0x00, 0x00)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x24, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1),
                 CornerRadius = new CornerRadius(7),
                 Padding = new Thickness(6, 1.5, 6, 1.5),
                 Margin = new Thickness(7, 0, 0, 0),
@@ -213,12 +308,11 @@ public partial class AgentsPanelView : UserControl
                 Child = new TextBlock
                 {
                     Text = ag.Name,
-                    Foreground = muted,
-                    FontSize = 10.5,
-                    FontWeight = FontWeights.Medium
+                    Foreground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0xD8, 0xFF, 0xFF, 0xFF)),
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold
                 }
             });
-            Grid.SetColumn(titleWrap, 1);
             topGrid.Children.Add(titleWrap);
 
             var rightMeta = new StackPanel
@@ -227,32 +321,43 @@ public partial class AgentsPanelView : UserControl
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0)
             };
-            Grid.SetColumn(rightMeta, 2);
+            Grid.SetColumn(rightMeta, 1);
 
-            rightMeta.Children.Add(new TextBlock
+            rightMeta.Children.Add(new Border
             {
-                Text = loc.T(ag.Status),
-                Foreground = actionFg,
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x2A, dotColor.R, dotColor.G, dotColor.B)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x55, dotColor.R, dotColor.G, dotColor.B)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(6, 1.5, 6, 1.5),
+                Margin = new Thickness(0, 0, 6, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 7, 0)
+                Child = new TextBlock
+                {
+                    Text = loc.T(ag.Status),
+                    Foreground = actionFg,
+                    FontSize = 10,
+                    FontWeight = FontWeights.SemiBold
+                }
             });
 
             var elapsedText = new TextBlock
             {
                 Text = ag.ElapsedLabel,
-                Foreground = muted,
+                Foreground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0xE2, 0xFF, 0xFF, 0xFF)),
                 FontFamily = mono,
-                FontSize = 11
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold
             };
             _elapsedLabels.Add(elapsedText);
 
             rightMeta.Children.Add(new Border
             {
-                Background = (Brush)System.Windows.Application.Current.FindResource("PillBgBrush"),
-                CornerRadius = new CornerRadius(8),
-                Padding = new Thickness(7, 2.5, 7, 2.5),
+                Background = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x36, 0x00, 0x00, 0x00)),
+                BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(6, 2, 6, 2),
                 Child = elapsedText
             });
             topGrid.Children.Add(rightMeta);
@@ -265,7 +370,7 @@ public partial class AgentsPanelView : UserControl
             var actionRow = new StackPanel
             {
                 Orientation = System.Windows.Controls.Orientation.Horizontal,
-                Margin = new Thickness(17, 5, 0, 0)
+                Margin = new Thickness(0, 4, 0, 0)
             };
             string toolIconKey = ag.ToolKind switch
             {
@@ -294,7 +399,7 @@ public partial class AgentsPanelView : UserControl
                 Foreground = actionFg,
                 FontSize = 11.5,
                 FontWeight = FontWeights.Medium,
-                MaxWidth = 390,
+                MaxWidth = 370,
                 TextTrimming = TextTrimming.CharacterEllipsis
             });
             outer.Children.Add(actionRow);
@@ -319,16 +424,27 @@ public partial class AgentsPanelView : UserControl
                     outer.Children.Add(new TextBlock
                     {
                         Text = counterLine,
-                        Foreground = subtle,
+                        Foreground = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0xB8, 0xFF, 0xFF, 0xFF)),
                         FontSize = 10.5,
-                        Margin = new Thickness(17, 3, 0, 0),
+                        Margin = new Thickness(0, 3, 0, 0),
                         TextTrimming = TextTrimming.CharacterEllipsis
                     });
                 }
             }
 
-            row.Child = outer;
-            AgentsListPanel.Children.Add(row);
+            contentRow.Children.Add(outer);
+            cardLayer.Children.Add(contentRow);
+            row.Child = cardLayer;
+            cardHost.Children.Add(row);
+
+            ShortcutVisualHelper.AttachHoverGlow(row, glowHalo, sheen, cardScale, row);
+            if (ag.WindowHwnd != IntPtr.Zero)
+            {
+                IntPtr hwnd = ag.WindowHwnd;
+                row.MouseLeftButtonUp += (_, _) => FocusAgentWindowRequested?.Invoke(this, hwnd);
+            }
+
+            AgentsListPanel.Children.Add(cardHost);
         }
 
         if (IsVisible && IsLoaded)

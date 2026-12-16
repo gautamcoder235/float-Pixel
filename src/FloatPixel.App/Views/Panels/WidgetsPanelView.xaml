@@ -69,14 +69,14 @@
 
     <Grid x:Name="WidgetsRootGrid" Margin="3,0">
         <Grid.RowDefinitions>
-            <RowDefinition x:Name="RowTopDef" Height="1.10*"/>
+            <RowDefinition x:Name="RowTopDef" Height="*"/>
             <RowDefinition x:Name="RowGapDef" Height="8"/>
-            <RowDefinition x:Name="RowBottomDef" Height="0.90*"/>
+            <RowDefinition x:Name="RowBottomDef" Height="*"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition x:Name="ColLeftDef" Width="1.22*"/>
+            <ColumnDefinition x:Name="ColLeftDef" Width="*"/>
             <ColumnDefinition x:Name="ColGapDef" Width="8"/>
-            <ColumnDefinition x:Name="ColRightDef" Width="0.94*"/>
+            <ColumnDefinition x:Name="ColRightDef" Width="*"/>
         </Grid.ColumnDefinitions>
 
         <!-- Empty Fallback when all 4 widget tiles are disabled -->
@@ -192,7 +192,7 @@
                 BorderBrush="#2C34D399"
                 BorderThickness="1"
                 CornerRadius="{DynamicResource RadiusCard}"
-                Padding="15,8,11,8"
+                Padding="15,6,11,6"
                 ClipToBounds="True">
             <Grid>
                 <Grid.RowDefinitions>
@@ -201,7 +201,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Clean Top Action Bar: Title + [S|M|L] Size Ratio Pill -->
-                <Grid Margin="0,0,0,4">
+                <Grid Margin="0,0,0,2">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
@@ -232,19 +232,22 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Grid x:Name="TimerRingHost" Width="64" Height="64" VerticalAlignment="Center">
+                    <Grid x:Name="TimerRingHost" Width="56" Height="56" VerticalAlignment="Center" ClipToBounds="False">
                         <Ellipse x:Name="TimerTrackEllipse"
-                                 Width="64"
-                                 Height="64"
+                                 Width="54"
+                                 Height="54"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center"
                                  Stroke="#2EFFFFFF"
-                                 StrokeThickness="4.5"/>
+                                 StrokeThickness="4"/>
                         <Path x:Name="TimerProgressArc"
-                              Width="64"
-                              Height="64"
+                              Width="56"
+                              Height="56"
                               Stroke="{DynamicResource ActiveAccentBrush}"
-                              StrokeThickness="4.5"
+                              StrokeThickness="4"
                               StrokeStartLineCap="Round"
-                              StrokeEndLineCap="Round"/>
+                              StrokeEndLineCap="Round"
+                              ClipToBounds="False"/>
                         <TextBlock x:Name="TimerText"
                                    Text="25:00"
                                    Foreground="{StaticResource TextPrimaryBrush}"
@@ -660,23 +663,25 @@
 
         <!-- Elevated Center Notification Bell Button (sized prominently at grid center without obscuring card text) -->
         <Button x:Name="CenterBellBtn"
+                Grid.Row="0"
                 Grid.RowSpan="3"
+                Grid.Column="0"
                 Grid.ColumnSpan="3"
-                Width="44"
-                Height="44"
+                Width="42"
+                Height="42"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Style="{StaticResource CircleActionBtnStyle}"
                 Background="#EE1B1F2A"
-                BorderBrush="#42FFFFFF"
+                BorderBrush="#44FFFFFF"
                 BorderThickness="1.5"
                 Click="CenterBellBtn_Click"
                 ToolTip="Notifications">
             <Button.Effect>
                 <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="2" Opacity="0.65"/>
             </Button.Effect>
-            <Path Width="17"
-                  Height="17"
+            <Path Width="16"
+                  Height="16"
                   Stretch="Uniform"
                   Stroke="#F1F5F9"
                   StrokeThickness="1.85"

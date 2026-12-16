@@ -41,5 +41,42 @@
                       PreviewMouseWheel="ClipboardScroll_PreviewMouseWheel">
             <StackPanel x:Name="ClipboardCardsPanel" Orientation="Horizontal" Margin="6,2,6,4"/>
         </ScrollViewer>
+
+        <!-- Centered Faded Empty State -->
+        <StackPanel x:Name="ClipboardEmptyState"
+                    Grid.Row="1"
+                    Visibility="Collapsed"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    IsHitTestVisible="False">
+            <Border Width="42" Height="42"
+                    CornerRadius="12"
+                    Background="#10FFFFFF"
+                    BorderBrush="#1AFFFFFF"
+                    BorderThickness="1"
+                    HorizontalAlignment="Center"
+                    Margin="0,0,0,8"
+                    Opacity="0.58">
+                <Path Width="20" Height="20"
+                      Stretch="Uniform"
+                      Stroke="{StaticResource TextMutedBrush}"
+                      StrokeThickness="1.75"
+                      StrokeLineJoin="Round"
+                      StrokeStartLineCap="Round"
+                      StrokeEndLineCap="Round"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center"
+                      Data="{StaticResource Lucide_Clipboard}"/>
+            </Border>
+            <TextBlock x:Name="ClipboardEmptyText"
+                       Text="Nothing yet"
+                       Foreground="{StaticResource TextMutedBrush}"
+                       FontFamily="{DynamicResource ActiveUiFont}"
+                       FontSize="{StaticResource FontSizeLg}"
+                       FontWeight="SemiBold"
+                       Opacity="0.55"
+                       HorizontalAlignment="Center"
+                       TextAlignment="Center"/>
+        </StackPanel>
     </Grid>
 </UserControl>

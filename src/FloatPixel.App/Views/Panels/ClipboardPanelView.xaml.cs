@@ -145,20 +145,18 @@ public partial class ClipboardPanelView : UserControl
                 _ => "Nothing yet"
             };
 
-            var emptyBlock = new TextBlock
-            {
-                Text = loc.T(emptyKey),
-                Foreground = subtleBrush,
-                FontSize = (double)System.Windows.Application.Current.FindResource("FontSizeMd"),
-                Margin = new Thickness(4, 30, 4, 0)
-            };
-            ClipboardCardsPanel.Children.Add(emptyBlock);
+            ClipboardEmptyText.Text = loc.T(emptyKey);
+            ClipboardScroll.Visibility = Visibility.Collapsed;
+            ClipboardEmptyState.Visibility = Visibility.Visible;
             if (IsVisible && IsLoaded && listChanged)
             {
-                SmoothReveal.Reveal(emptyBlock, 0, 200, offsetY: 8.0, startScale: 0.98);
+                SmoothReveal.Reveal(ClipboardEmptyState, 0, 200, offsetY: 8.0, startScale: 0.96);
             }
             return;
         }
+
+        ClipboardEmptyState.Visibility = Visibility.Collapsed;
+        ClipboardScroll.Visibility = Visibility.Visible;
 
         foreach (var item in items)
         {

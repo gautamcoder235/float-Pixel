@@ -32,6 +32,7 @@ public partial class NotificationsPanelView : UserControl
 
     public event EventHandler? ClearClicked;
     public event EventHandler<string>? RemoveRequested;
+    public event EventHandler<AppNotificationItem>? OpenNotificationRequested;
 
     public NotificationsPanelView()
     {
@@ -222,6 +223,7 @@ public partial class NotificationsPanelView : UserControl
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
             ClipToBounds = true,
+            Cursor = System.Windows.Input.Cursors.Hand,
             RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
             RenderTransform = cardScale
         };
@@ -240,9 +242,21 @@ public partial class NotificationsPanelView : UserControl
         };
         cardLayer.Children.Add(sheen);
 
-        var contentCol = new StackPanel { Margin = new Thickness(12, 9, 10, 10) };
+        // Two-column layout: Big App Icon Left | App Name (top) + Title/Content (bottom)
+        var cardRow = new Grid { Margin = new Thickness(12, 10, 10, 10) };
+        cardRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        cardRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        // Top row: Specific App Icon + App Name (+ unread indicator) | Timestamp + Close
+        var avatar = BuildLargeAppAvatar(item.AppName, iconBmp, palette.IconGeometry, primaryBrush);
+        avatar.VerticalAlignment = VerticalAlignment.Center;
+        avatar.Margin = new Thickness(0, 0, 12, 0);
+        Grid.SetColumn(avatar, 0);
+        cardRow.Children.Add(avatar);
+
+        var rightCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(rightCol, 1);
+
+        // Top Row inside Right Column: App Name (+ unread indicator) | Time + Remove
         var headerGrid = new Grid();
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -253,18 +267,13 @@ public partial class NotificationsPanelView : UserControl
             VerticalAlignment = VerticalAlignment.Center
         };
 
-        var avatar = BuildAvatarBadge(item.AppName, iconBmp, palette.Glow);
-        avatar.VerticalAlignment = VerticalAlignment.Center;
-        avatar.Margin = new Thickness(0, 0, 8, 0);
-        leftHeader.Children.Add(avatar);
-
         var appLabel = new TextBlock
         {
             Text = string.IsNullOrWhiteSpace(item.AppName) ? "Windows" : item.AppName,
-            Foreground = primaryBrush,
-            FontSize = 12,
+            Foreground = new SolidColorBrush(Color.FromArgb(0xDF, 0xFF, 0xFF, 0xFF)),
+            FontSize = 11.5,
             FontWeight = FontWeights.SemiBold,
-            MaxWidth = 240,
+            MaxWidth = 220,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         };
@@ -277,7 +286,7 @@ public partial class NotificationsPanelView : UserControl
             {
                 Width = 6,
                 Height = 6,
-                Margin = new Thickness(7, 0, 0, 0),
+                Margin = new Thickness(6, 0, 0, 0),
                 Background = primaryBrush,
                 CornerRadius = new CornerRadius(999),
                 VerticalAlignment = VerticalAlignment.Center
@@ -295,9 +304,9 @@ public partial class NotificationsPanelView : UserControl
         };
         Grid.SetColumn(rightHeader, 1);
 
-        var lightSubtleBrush = new SolidColorBrush(Color.FromArgb(0xDC, 0xFF, 0xFF, 0xFF));
+        var lightSubtleBrush = new SolidColorBrush(Color.FromArgb(0xD4, 0xFF, 0xFF, 0xFF));
         lightSubtleBrush.Freeze();
-        var lightBodyBrush = new SolidColorBrush(Color.FromArgb(0xEA, 0xFF, 0xFF, 0xFF));
+        var lightBodyBrush = new SolidColorBrush(Color.FromArgb(0xEC, 0xFF, 0xFF, 0xFF));
         lightBodyBrush.Freeze();
 
         var timeTxt = new TextBlock
@@ -337,52 +346,64 @@ public partial class NotificationsPanelView : UserControl
         };
         rightHeader.Children.Add(removeBtn);
         headerGrid.Children.Add(rightHeader);
-        contentCol.Children.Add(headerGrid);
+        rightCol.Children.Add(headerGrid);
 
-        // Notification Content below app header
-        var titleTxt = new TextBlock
+        // Bottom Area inside Right Column: Title + Content
+        bool sameAsApp = string.Equals(item.Title?.Trim(), item.AppName?.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (!sameAsApp && !string.IsNullOrWhiteSpace(item.Title))
         {
-            Text = item.Title,
-            Foreground = primaryBrush,
-            FontWeight = FontWeights.SemiBold,
-            FontSize = 13,
-            Margin = new Thickness(0, 6, 0, 0),
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-        titleTxt.SetResourceReference(TextBlock.FontFamilyProperty, "ActiveUiFont");
-        contentCol.Children.Add(titleTxt);
+            var titleTxt = new TextBlock
+            {
+                Text = item.Title,
+                Foreground = primaryBrush,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 13,
+                Margin = new Thickness(0, 3, 0, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+            titleTxt.SetResourceReference(TextBlock.FontFamilyProperty, "ActiveUiFont");
+            rightCol.Children.Add(titleTxt);
+        }
 
         if (!showPreview || !string.IsNullOrWhiteSpace(item.Body))
         {
             var bodyTxt = new TextBlock
             {
                 Text = showPreview ? item.Body : maskedText,
-                Foreground = lightBodyBrush,
+                Foreground = sameAsApp ? primaryBrush : lightBodyBrush,
+                FontWeight = sameAsApp ? FontWeights.Medium : FontWeights.Normal,
                 FontStyle = showPreview ? FontStyles.Normal : FontStyles.Italic,
-                FontSize = 11.5,
-                Margin = new Thickness(0, 2, 0, 0),
+                FontSize = sameAsApp ? 12.5 : 11.5,
+                Margin = new Thickness(0, sameAsApp ? 4 : 2, 0, 0),
                 TextWrapping = TextWrapping.Wrap,
-                MaxHeight = 36,
+                MaxHeight = 38,
                 TextTrimming = TextTrimming.CharacterEllipsis
             };
             bodyTxt.SetResourceReference(TextBlock.FontFamilyProperty, "ActiveUiFont");
-            contentCol.Children.Add(bodyTxt);
+            rightCol.Children.Add(bodyTxt);
         }
 
-        cardLayer.Children.Add(contentCol);
+        cardRow.Children.Add(rightCol);
+        cardLayer.Children.Add(cardRow);
         card.Child = cardLayer;
         cardHost.Children.Add(card);
 
         ShortcutVisualHelper.AttachHoverGlow(card, glowHalo, sheen, cardScale, card);
         card.MouseEnter += (_, _) => removeBtn.Opacity = 1.0;
         card.MouseLeave += (_, _) => removeBtn.Opacity = 0.72;
+        card.MouseLeftButtonUp += (_, e) =>
+        {
+            if (e.Handled) return;
+            e.Handled = true;
+            OpenNotificationRequested?.Invoke(this, item);
+        };
 
         return cardHost;
     }
 
-    private static (BitmapImage? Icon, Color Theme) ResolveAppIconAndTheme(AppNotificationItem item)
+    private static (BitmapSource? Icon, Color Theme) ResolveAppIconAndTheme(AppNotificationItem item)
     {
-        BitmapImage? bmp = null;
+        BitmapSource? bmp = null;
         if (item.AppIconBytes is { Length: > 0 })
         {
             try
@@ -396,10 +417,20 @@ public partial class NotificationsPanelView : UserControl
                 img.Freeze();
                 bmp = img;
 
-                Color? sampled = SampleIconThemeColor(item.AppIconBytes);
+                Color? sampled = ShortcutVisualHelper.SampleBitmapSourceColor(img) ?? SampleIconThemeColor(item.AppIconBytes);
                 if (sampled.HasValue) return (bmp, sampled.Value);
             }
             catch { }
+        }
+
+        if (bmp is null)
+        {
+            var (shellBmp, shellColor) = ShortcutVisualHelper.ResolveAppNotificationVisual(item.AppName, item.AppAumid);
+            if (shellBmp is not null)
+            {
+                bmp = shellBmp;
+                if (shellColor.HasValue) return (bmp, shellColor.Value);
+            }
         }
 
         string app = (item.AppName ?? string.Empty).ToLowerInvariant();
@@ -454,52 +485,85 @@ public partial class NotificationsPanelView : UserControl
         return null;
     }
 
-    private static Border BuildAvatarBadge(string? appName, BitmapImage? iconBmp, Color themeColor)
+    private static Border BuildLargeAppAvatar(string? appName, BitmapSource? iconBmp, Geometry? brandGeo, Brush whiteBrush)
     {
+        const double avatarSize = 44.0;
+        const double corner = 12.0;
+
+        var softGlass = new SolidColorBrush(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF));
+        softGlass.Freeze();
+        var softBorder = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
+        softBorder.Freeze();
+
         if (iconBmp is not null)
         {
-            var clip = new RectangleGeometry(new Rect(0, 0, 24, 24), 7, 7);
+            var clip = new RectangleGeometry(new Rect(0, 0, avatarSize, avatarSize), corner, corner);
             clip.Freeze();
             var img = new Image
             {
                 Source = iconBmp,
-                Stretch = Stretch.UniformToFill,
-                Clip = clip
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
             };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
 
-            var border = new SolidColorBrush(Color.FromArgb(0x48, 0xFF, 0xFF, 0xFF));
-            border.Freeze();
             return new Border
             {
-                Width = 24,
-                Height = 24,
-                CornerRadius = new CornerRadius(7),
-                Background = new SolidColorBrush(Color.FromArgb(0x28, 0x00, 0x00, 0x00)),
-                BorderBrush = border,
-                BorderThickness = new Thickness(1),
+                Width = avatarSize,
+                Height = avatarSize,
+                CornerRadius = new CornerRadius(corner),
+                Background = System.Windows.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Clip = clip,
                 Child = img
+            };
+        }
+
+        if (brandGeo is not null)
+        {
+            bool isSpotify = brandGeo == ShortcutVisualHelper.ResolveBrandStyle("spotify", "spotify.com").IconGeometry;
+            var iconPath = new System.Windows.Shapes.Path
+            {
+                Width = 22,
+                Height = 22,
+                Stretch = Stretch.Uniform,
+                Fill = isSpotify ? System.Windows.Media.Brushes.Transparent : whiteBrush,
+                Stroke = whiteBrush,
+                StrokeThickness = 1.7,
+                StrokeLineJoin = PenLineJoin.Round,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                Data = brandGeo,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+
+            return new Border
+            {
+                Width = avatarSize,
+                Height = avatarSize,
+                Background = softGlass,
+                BorderBrush = softBorder,
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(corner),
+                Child = iconPath
             };
         }
 
         string clean = string.IsNullOrWhiteSpace(appName) ? "W" : appName.Trim();
         string monogram = GetMonogram(clean);
-
-        var bg = new SolidColorBrush(Color.FromArgb(0x36, 0x00, 0x00, 0x00));
-        bg.Freeze();
-        var borderFallback = new SolidColorBrush(Color.FromArgb(0x48, 0xFF, 0xFF, 0xFF));
-        borderFallback.Freeze();
         var fg = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF));
         fg.Freeze();
 
         var badge = new Border
         {
-            Width = 24,
-            Height = 24,
-            Background = bg,
-            BorderBrush = borderFallback,
+            Width = avatarSize,
+            Height = avatarSize,
+            Background = softGlass,
+            BorderBrush = softBorder,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(7)
+            CornerRadius = new CornerRadius(corner)
         };
 
         var text = new TextBlock
@@ -507,7 +571,7 @@ public partial class NotificationsPanelView : UserControl
             Text = monogram,
             Foreground = fg,
             FontWeight = FontWeights.Bold,
-            FontSize = 10.5,
+            FontSize = 15.5,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center
         };
