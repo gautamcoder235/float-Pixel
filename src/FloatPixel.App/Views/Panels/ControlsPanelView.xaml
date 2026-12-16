@@ -1,6 +1,7 @@
 <UserControl x:Class="FloatPixel.Views.Panels.ControlsPanelView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:helpers="clr-namespace:FloatPixel.Helpers"
              Height="218">
     <Grid>
         <Grid.RowDefinitions>
@@ -51,7 +52,9 @@
 
             <!-- 2x3 ControlTiles matching FloatPixel.Core.Widgets.ControlTile -->
             <UniformGrid Grid.Column="1" Rows="2" Columns="3">
-                <Button x:Name="TileWifi" Style="{StaticResource TileBtnStyle}" HorizontalContentAlignment="Stretch" Margin="0,0,6,6" Click="TileWifi_Click" MouseRightButtonUp="TileWifi_RightClick">
+                <Button x:Name="TileWifi" Style="{StaticResource TileBtnStyle}" HorizontalContentAlignment="Stretch" Margin="0,0,6,6"
+                        helpers:InteractionBehavior.ShieldParentClick="True"
+                        Click="TileWifi_Click" MouseRightButtonUp="TileWifi_RightClick">
                     <Grid VerticalAlignment="Center">
                         <StackPanel VerticalAlignment="Center">
                             <Grid>
@@ -65,7 +68,9 @@
                         </StackPanel>
                     </Grid>
                 </Button>
-                <Button x:Name="TileBluetooth" Style="{StaticResource TileBtnStyle}" HorizontalContentAlignment="Stretch" Margin="0,0,6,6" Click="TileBluetooth_Click" MouseRightButtonUp="TileBluetooth_RightClick">
+                <Button x:Name="TileBluetooth" Style="{StaticResource TileBtnStyle}" HorizontalContentAlignment="Stretch" Margin="0,0,6,6"
+                        helpers:InteractionBehavior.ShieldParentClick="True"
+                        Click="TileBluetooth_Click" MouseRightButtonUp="TileBluetooth_RightClick">
                     <Grid VerticalAlignment="Center">
                         <StackPanel VerticalAlignment="Center">
                             <Grid>

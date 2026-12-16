@@ -268,4 +268,12 @@ public class CoreTests
         var tie = FloatPixel.Core.Interaction.TargetHitArbitrator.ResolveBestTarget(24, 10, close, maxToleranceDip: 6.0, ambiguityMarginDip: 1.5);
         Assert.Null(tie.TargetId);
     }
+
+    [Fact]
+    public void InteractionBehavior_NestedChildShield_SuppressesUnintendedParentClick()
+    {
+        Assert.True(FloatPixel.Helpers.InteractionBehavior.ShouldParentSuppressClick(childOwnedInitialDown: true, eventOriginatedFromParent: true));
+        Assert.True(FloatPixel.Helpers.InteractionBehavior.ShouldParentSuppressClick(childOwnedInitialDown: false, eventOriginatedFromParent: false));
+        Assert.False(FloatPixel.Helpers.InteractionBehavior.ShouldParentSuppressClick(childOwnedInitialDown: false, eventOriginatedFromParent: true));
+    }
 }
