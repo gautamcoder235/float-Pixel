@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Services;
 using FloatPixel.Helpers;
@@ -12,6 +13,8 @@ namespace FloatPixel.Views.Panels;
 
 public partial class MediaPanelView : UserControl
 {
+    private static readonly BitmapImage DefaultLogoBitmap = CreateDefaultLogoBitmap();
+
     private readonly List<Border> _dots = new();
     private bool _suppressVolumeEvent;
     private bool _isDraggingVolume;
@@ -21,6 +24,13 @@ public partial class MediaPanelView : UserControl
     private Brush? _lastActiveBrush;
     private string? _lastTrackSignature;
     private ImageSource? _lastAlbumArt;
+
+    private static BitmapImage CreateDefaultLogoBitmap()
+    {
+        var bmp = new BitmapImage(new Uri("pack://application:,,,/Assets/logo-128.png"));
+        bmp.Freeze();
+        return bmp;
+    }
 
     public event EventHandler? PreviousClicked;
     public event EventHandler? PlayPauseClicked;
@@ -110,6 +120,7 @@ public partial class MediaPanelView : UserControl
             MediaPlayPauseIcon.Data = (Geometry)System.Windows.Application.Current.FindResource(media.IsPlaying ? "Lucide_Pause" : "Lucide_Play");
             MediaArtistText.Foreground = albumTint ?? (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
             MediaBadgeBox.Background = albumTint ?? (Brush)System.Windows.Application.Current.FindResource("MediaDefaultBadgeBrush");
+            MediaAlbumImg.Opacity = media.IsPlaying ? 1.0 : 0.72;
 
             if (albumArt is not null && !ReferenceEquals(albumArt, _lastAlbumArt))
             {
@@ -120,6 +131,11 @@ public partial class MediaPanelView : UserControl
                 {
                     SmoothReveal.PulseImageChange(MediaAlbumImg, 230);
                 }
+            }
+            else if (albumArt is null && _lastAlbumArt is not null)
+            {
+                _lastAlbumArt = null;
+                MediaAlbumImg.Source = DefaultLogoBitmap;
             }
 
             if (trackChanged && IsVisible && IsLoaded)
@@ -139,6 +155,8 @@ public partial class MediaPanelView : UserControl
                 else
                 {
                     UpdateDotProgress(0, activeBrush);
+                    MediaElapsedText.Text = "0:00";
+                    MediaRemainingText.Text = "-0:00";
                 }
             }
         }
@@ -148,6 +166,13 @@ public partial class MediaPanelView : UserControl
             MediaArtistText.Text = loc.T("Play Spotify, YouTube, or any media");
             MediaPlayPauseIcon.Data = (Geometry)System.Windows.Application.Current.FindResource("Lucide_Play");
             MediaArtistText.Foreground = (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
+            MediaBadgeBox.Background = (Brush)System.Windows.Application.Current.FindResource("MediaDefaultBadgeBrush");
+            MediaAlbumImg.Opacity = 1.0;
+            if (_lastAlbumArt is not null || !ReferenceEquals(MediaAlbumImg.Source, DefaultLogoBitmap))
+            {
+                _lastAlbumArt = null;
+                MediaAlbumImg.Source = DefaultLogoBitmap;
+            }
             if (trackChanged && IsVisible && IsLoaded)
             {
                 SmoothReveal.Reveal(MediaTitleText, 0, 190, offsetY: 6.0, startScale: 1.0);
@@ -156,6 +181,8 @@ public partial class MediaPanelView : UserControl
             if (!_isScrubbing)
             {
                 UpdateDotProgress(0, activeBrush);
+                MediaElapsedText.Text = "0:00";
+                MediaRemainingText.Text = "-0:00";
             }
         }
     }

@@ -219,7 +219,7 @@ public partial class NotificationsPanelView : UserControl
         var card = new Border
         {
             Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x46, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
             BorderThickness = new Thickness(1),
             ClipToBounds = true,
             RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
@@ -233,7 +233,7 @@ public partial class NotificationsPanelView : UserControl
             IsHitTestVisible = false,
             Opacity = 0.0,
             Background = new LinearGradientBrush(
-                Color.FromArgb(0x52, 0xFF, 0xFF, 0xFF),
+                Color.FromArgb(0x32, 0xFF, 0xFF, 0xFF),
                 Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
                 new System.Windows.Point(0, 0),
                 new System.Windows.Point(0.9, 0.8))

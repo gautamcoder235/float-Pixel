@@ -16,6 +16,7 @@
     <!-- Active User-Selected UI Font (mutated dynamically on font preference change) -->
     <FontFamily x:Key="ActiveUiFont">pack://application:,,,/Assets/Fonts/#Geist</FontFamily>
     <FontFamily x:Key="ActiveMonoFont">pack://application:,,,/Assets/Fonts/#Geist Mono</FontFamily>
+    <FontFamily x:Key="ActiveTimeFont">pack://application:,,,/Assets/Fonts/#Geist Mono</FontFamily>
 
     <!-- Typography Scale Tokens -->
     <sys:Double x:Key="FontSize2Xs">10.5</sys:Double>
@@ -39,8 +40,11 @@
     <SolidColorBrush x:Key="SettingsSidebarBgBrush" Color="#0B0B0D"/>
     <SolidColorBrush x:Key="CardSurfaceBrush" Color="#16161A"/>
     <SolidColorBrush x:Key="TileSurfaceBrush" Color="#17171B"/>
-    <SolidColorBrush x:Key="TileHoverBrush" Color="#202026"/>
-    <SolidColorBrush x:Key="TileActiveBlueBrush" Color="#15355E"/>
+    <SolidColorBrush x:Key="TileHoverBrush" Color="#24242D"/>
+    <SolidColorBrush x:Key="TilePressedBrush" Color="#2C2C38"/>
+    <SolidColorBrush x:Key="TileActiveBlueBrush" Color="#0078D4"/>
+    <SolidColorBrush x:Key="TileActiveBlueHoverBrush" Color="#1A86DC"/>
+    <SolidColorBrush x:Key="TileActiveBluePressedBrush" Color="#005EA6"/>
     <SolidColorBrush x:Key="TileDangerBrush" Color="#7F1D1D"/>
     <SolidColorBrush x:Key="SliderTrackBrush" Color="#141418"/>
     <SolidColorBrush x:Key="PillBgBrush" Color="#1E1E24"/>
@@ -95,10 +99,10 @@
 
     <!-- Corner Radius Tokens -->
     <CornerRadius x:Key="RadiusSlim">5</CornerRadius>
-    <CornerRadius x:Key="RadiusTab">8</CornerRadius>
-    <CornerRadius x:Key="RadiusTile">14</CornerRadius>
-    <CornerRadius x:Key="RadiusCard">16</CornerRadius>
-    <CornerRadius x:Key="RadiusPill">16</CornerRadius>
+    <CornerRadius x:Key="RadiusTab">7</CornerRadius>
+    <CornerRadius x:Key="RadiusTile">12</CornerRadius>
+    <CornerRadius x:Key="RadiusCard">14</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">9</CornerRadius>
     <CornerRadius x:Key="RadiusCompact">18</CornerRadius>
     <CornerRadius x:Key="RadiusExpanded">24</CornerRadius>
 

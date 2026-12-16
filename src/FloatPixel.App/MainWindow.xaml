@@ -117,11 +117,11 @@
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
 
-                <Border Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
+                <Border Width="18" Height="18" Margin="0,0,8,0" ClipToBounds="True" VerticalAlignment="Center">
                     <Border.Clip>
                         <RectangleGeometry RadiusX="5.5" RadiusY="5.5" Rect="0,0,18,18"/>
                     </Border.Clip>
-                    <Image x:Name="CompactArtImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Image x:Name="CompactArtImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
 
                 <TextBlock x:Name="CompactCenterText"
@@ -168,14 +168,14 @@
                            Grid.Column="4"
                            Text="00:00"
                            Foreground="{StaticResource TextMutedBrush}"
-                           FontFamily="{DynamicResource ActiveMonoFont}"
+                           FontFamily="{DynamicResource ActiveTimeFont}"
                            FontSize="{StaticResource FontSizeSm}"
                            VerticalAlignment="Center"/>
             </Grid>
 
-            <!-- EXPANDED CARD VIEW (Pre-warmed Hidden, fixed 516x264 so morph clips continuously without reflow or black frame) -->
+            <!-- EXPANDED CARD VIEW (Pre-warmed Hidden, inset cleanly inside rounded corners so sides never clip) -->
             <StackPanel x:Name="ExpandedView" Visibility="Hidden" IsHitTestVisible="False" Opacity="0"
-                        Width="516" Height="264" Margin="14,7,14,7" HorizontalAlignment="Center" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.0">
+                        Width="506" Height="264" Margin="18,8,18,8" HorizontalAlignment="Center" VerticalAlignment="Top" RenderTransformOrigin="0.5,0.0">
                 <StackPanel.RenderTransform>
                     <ScaleTransform x:Name="ExpandedViewScale" ScaleX="1" ScaleY="1"/>
                 </StackPanel.RenderTransform>

@@ -230,7 +230,7 @@
                         <TextBlock x:Name="ClockTimeText"
                                    Text="12:00"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
-                                   FontFamily="{DynamicResource ActiveMonoFont}"
+                                   FontFamily="{DynamicResource ActiveTimeFont}"
                                    FontWeight="SemiBold"
                                    FontSize="{StaticResource FontSizeXs}"
                                    HorizontalAlignment="Right"/>

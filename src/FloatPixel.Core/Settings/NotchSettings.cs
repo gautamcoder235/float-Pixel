@@ -45,6 +45,7 @@ public sealed class NotchSettings
     public bool AllMonitors { get; set; } = false;
 
     public string Font { get; set; } = "geist";
+    public string TimeFont { get; set; } = "mono";
     public string Language { get; set; } = "auto";
     public string IdleShows { get; set; } = "empty"; // empty | clock | stats
     public string IdlePet { get; set; } = "cat";
@@ -75,6 +76,7 @@ public sealed class NotchSettings
     public bool ShowTimerWidget { get; set; } = true;
     public bool ShowWeatherWidget { get; set; } = true;
     public bool ShowStatsWidget { get; set; } = true;
+    public string WidgetSize { get; set; } = "Balanced";
     public int FocusMinutes { get; set; } = 25;
     public int BreakMinutes { get; set; } = 5;
     public string NoteText { get; set; } = string.Empty;
@@ -250,11 +252,28 @@ public static class ClockFormatter
     public static readonly string[] DateFormatOptions =
     [
         "ddd, MMM d",
+        "dd MM yy",
+        "dd/MM/yy",
+        "dd-MM-yy",
+        "dd MMM yy",
+        "dd/MM/yyyy",
         "dd MMM",
         "MMM d",
         "dd/MM",
         "MM/dd",
         "yyyy-MM-dd"
+    ];
+
+    public static readonly string[] TimeFontOptions =
+    [
+        "mono",
+        "ui",
+        "pixel",
+        "geist",
+        "inter",
+        "manrope",
+        "roboto",
+        "quicksand"
     ];
 
     public static bool Uses24Hour(string? timeFormat, System.Globalization.CultureInfo? culture = null)

@@ -956,6 +956,7 @@ public partial class SettingsWindow : Window
         AddToggleRow(_loc.T("Show clock in capsule"), _loc.T("Show the live time on the right side of the minimized pill."), _settings.ShowCompactClock, v => { _settings.ShowCompactClock = v; SaveAndNotify(); });
         AddToggleRow(_loc.T("Show date in capsule"), _loc.T("Show formatted date beside the clock in the minimized pill."), _settings.CompactShowDate, v => { _settings.CompactShowDate = v; SaveAndNotify(); });
         AddDropdownRow(_loc.T("Date format"), _loc.T("Date display format used across the capsule, Widgets, and taskbar."), ClockFormatter.DateFormatOptions, _settings.DateFormat, v => { _settings.DateFormat = v; SaveAndNotify(); });
+        AddDropdownRow(_loc.T("Time font"), _loc.T("Typography used for clock and timer readouts in the capsule."), ClockFormatter.TimeFontOptions, _settings.TimeFont, v => { _settings.TimeFont = v; SaveAndNotify(); });
     }
 
     // ------------------------------------------------------------------

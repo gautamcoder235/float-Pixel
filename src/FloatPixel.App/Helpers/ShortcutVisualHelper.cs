@@ -46,10 +46,10 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("music.youtube") || haystack.Contains("yt music"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0xFF, 0x2E, 0x4C),
-                Color.FromRgb(0xDF, 0x11, 0x34),
-                Color.FromRgb(0xA6, 0x06, 0x22),
-                Color.FromRgb(0xFF, 0x3D, 0x5E),
+                Color.FromRgb(0x5C, 0x26, 0x32),
+                Color.FromRgb(0x3B, 0x1A, 0x22),
+                Color.FromRgb(0x22, 0x12, 0x16),
+                Color.FromRgb(0xE8, 0x64, 0x7A),
                 YouTubeMusicGeo,
                 "YM");
         }
@@ -57,10 +57,10 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("youtube.com") || haystack.Contains("youtu.be") || haystack.Contains("youtube"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0xFF, 0x20, 0x20),
-                Color.FromRgb(0xDA, 0x08, 0x08),
-                Color.FromRgb(0x9E, 0x00, 0x00),
-                Color.FromRgb(0xFF, 0x38, 0x38),
+                Color.FromRgb(0x5A, 0x26, 0x28),
+                Color.FromRgb(0x39, 0x1A, 0x1C),
+                Color.FromRgb(0x21, 0x11, 0x13),
+                Color.FromRgb(0xE5, 0x5E, 0x5E),
                 YouTubePlayGeo,
                 "YT");
         }
@@ -68,10 +68,10 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("spotify"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x26, 0xEB, 0x6E),
-                Color.FromRgb(0x18, 0xB8, 0x52),
-                Color.FromRgb(0x0D, 0x7E, 0x36),
-                Color.FromRgb(0x2B, 0xF5, 0x76),
+                Color.FromRgb(0x22, 0x54, 0x3B),
+                Color.FromRgb(0x18, 0x38, 0x28),
+                Color.FromRgb(0x10, 0x22, 0x19),
+                Color.FromRgb(0x58, 0xD6, 0x8D),
                 SpotifyWavesGeo,
                 "S");
         }
@@ -79,10 +79,10 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("discord"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x73, 0x80, 0xFF),
-                Color.FromRgb(0x58, 0x65, 0xF2),
-                Color.FromRgb(0x39, 0x43, 0xB8),
-                Color.FromRgb(0x7F, 0x8C, 0xFF),
+                Color.FromRgb(0x34, 0x3B, 0x6E),
+                Color.FromRgb(0x23, 0x28, 0x4A),
+                Color.FromRgb(0x16, 0x19, 0x2E),
+                Color.FromRgb(0x88, 0x94, 0xEE),
                 null,
                 "D");
         }
@@ -90,10 +90,10 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("twitch"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0xAA, 0x68, 0xFF),
-                Color.FromRgb(0x88, 0x3C, 0xEE),
-                Color.FromRgb(0x5E, 0x1D, 0xBE),
-                Color.FromRgb(0xB4, 0x78, 0xFF),
+                Color.FromRgb(0x48, 0x2F, 0x6E),
+                Color.FromRgb(0x2F, 0x20, 0x48),
+                Color.FromRgb(0x1D, 0x15, 0x2C),
+                Color.FromRgb(0xAA, 0x88, 0xEC),
                 null,
                 "T");
         }
@@ -101,10 +101,10 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("chatgpt") || haystack.Contains("openai"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x22, 0xCF, 0xA2),
-                Color.FromRgb(0x10, 0x9E, 0x7A),
-                Color.FromRgb(0x09, 0x6E, 0x54),
-                Color.FromRgb(0x2D, 0xE0, 0xB2),
+                Color.FromRgb(0x1F, 0x54, 0x48),
+                Color.FromRgb(0x16, 0x38, 0x30),
+                Color.FromRgb(0x10, 0x23, 0x1E),
+                Color.FromRgb(0x5A, 0xCE, 0xB2),
                 null,
                 "AI");
         }
@@ -112,10 +112,10 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("github"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0x58, 0x68, 0x9B),
-                Color.FromRgb(0x3D, 0x48, 0x72),
-                Color.FromRgb(0x27, 0x2F, 0x4E),
-                Color.FromRgb(0x72, 0x84, 0xC4),
+                Color.FromRgb(0x30, 0x38, 0x52),
+                Color.FromRgb(0x21, 0x26, 0x38),
+                Color.FromRgb(0x16, 0x1A, 0x26),
+                Color.FromRgb(0x8A, 0x9D, 0xCA),
                 null,
                 "GH");
         }
@@ -123,29 +123,29 @@ public static class ShortcutVisualHelper
         if (haystack.Contains("netflix"))
         {
             return new ShortcutBrandPalette(
-                Color.FromRgb(0xF6, 0x26, 0x32),
-                Color.FromRgb(0xC9, 0x0A, 0x15),
-                Color.FromRgb(0x8E, 0x04, 0x0C),
-                Color.FromRgb(0xFF, 0x3B, 0x46),
+                Color.FromRgb(0x59, 0x23, 0x28),
+                Color.FromRgb(0x38, 0x17, 0x1B),
+                Color.FromRgb(0x21, 0x10, 0x13),
+                Color.FromRgb(0xDF, 0x5E, 0x68),
                 null,
                 "N");
         }
 
         Color seed = TryParseBrightSeed(hintHex, out var parsed)
             ? parsed
-            : FromHue((Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(haystack)) % 360), 0.78, 0.90);
+            : FromHue((Math.Abs(StringComparer.OrdinalIgnoreCase.GetHashCode(haystack)) % 360), 0.50, 0.36);
 
         return PaletteFromBrightColor(seed, mono);
     }
 
     public static ShortcutBrandPalette PaletteFromBrightColor(Color seed, string monogram)
     {
-        RgbToHsv(seed, out double h, out double s, out double v);
-        double sat = Math.Max(s, 0.70);
-        Color start = FromHue(h, Math.Clamp(sat * 0.92, 0.55, 0.95), Math.Clamp(Math.Max(v, 0.90), 0.86, 0.98));
-        Color mid = FromHue((h + 6) % 360, Math.Clamp(sat, 0.65, 1.0), Math.Clamp(Math.Max(v * 0.80, 0.72), 0.66, 0.86));
-        Color end = FromHue((h + 14) % 360, Math.Clamp(sat, 0.70, 1.0), Math.Clamp(Math.Max(v * 0.58, 0.50), 0.44, 0.68));
-        Color glow = FromHue(h, Math.Clamp(sat, 0.75, 1.0), 0.98);
+        RgbToHsv(seed, out double h, out double s, out _);
+        double mutedSat = Math.Clamp(s > 0.05 ? s * 0.54 : 0.40, 0.30, 0.56);
+        Color start = FromHue(h, mutedSat, 0.36);
+        Color mid = FromHue((h + 5) % 360, Math.Clamp(mutedSat * 0.90, 0.26, 0.50), 0.24);
+        Color end = FromHue((h + 12) % 360, Math.Clamp(mutedSat * 0.82, 0.22, 0.44), 0.14);
+        Color glow = FromHue(h, Math.Clamp(Math.Max(s, 0.55) * 0.78, 0.48, 0.78), 0.86);
         return new ShortcutBrandPalette(start, mid, end, glow, null, monogram);
     }
 
@@ -172,8 +172,8 @@ public static class ShortcutVisualHelper
             RadiusX = 0.52,
             RadiusY = 0.52
         };
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0xE0, glowColor.R, glowColor.G, glowColor.B), 0.0));
-        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x88, glowColor.R, glowColor.G, glowColor.B), 0.55));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x76, glowColor.R, glowColor.G, glowColor.B), 0.0));
+        brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x34, glowColor.R, glowColor.G, glowColor.B), 0.55));
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, glowColor.R, glowColor.G, glowColor.B), 1.0));
         brush.Freeze();
         return brush;
@@ -193,22 +193,22 @@ public static class ShortcutVisualHelper
         {
             if (SmoothReveal.ReduceMotion)
             {
-                glowHalo.Opacity = 0.95;
-                innerSheen.Opacity = 0.22;
-                cardScale.ScaleX = 1.02;
-                cardScale.ScaleY = 1.02;
+                glowHalo.Opacity = 0.85;
+                innerSheen.Opacity = 0.11;
+                cardScale.ScaleX = 1.015;
+                cardScale.ScaleY = 1.015;
             }
             else
             {
-                glowHalo.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.95, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
-                innerSheen.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.24, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
-                cardScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.03, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
-                cardScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.03, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
+                glowHalo.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.85, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
+                innerSheen.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.11, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
+                cardScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(1.02, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
+                cardScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(1.02, TimeSpan.FromMilliseconds(160)) { EasingFunction = easeOut });
             }
 
             if (borderHost is not null)
             {
-                borderHost.BorderBrush = new SolidColorBrush(Color.FromArgb(0x96, 0xFF, 0xFF, 0xFF));
+                borderHost.BorderBrush = new SolidColorBrush(Color.FromArgb(0x5C, 0xFF, 0xFF, 0xFF));
             }
         };
 
@@ -231,7 +231,7 @@ public static class ShortcutVisualHelper
 
             if (borderHost is not null)
             {
-                borderHost.BorderBrush = new SolidColorBrush(Color.FromArgb(0x46, 0xFF, 0xFF, 0xFF));
+                borderHost.BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF));
             }
         };
     }

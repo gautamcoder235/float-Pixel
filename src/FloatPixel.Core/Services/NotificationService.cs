@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices.WindowsRuntime;
+using System.Text.Json;
+using FloatPixel.Core.Settings;
 using Windows.Storage.Streams;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
@@ -20,12 +22,29 @@ public sealed record AppNotificationItem(
 
 public sealed class NotificationService
 {
+    private static readonly TimeSpan DuplicateContentCooldown = TimeSpan.FromHours(6);
+    private const int MaxPersistedSeenKeys = 200;
+
     private readonly List<AppNotificationItem> _items = new();
     private readonly HashSet<uint> _seenOsToastIds = new();
+    private readonly Dictionary<string, DateTimeOffset> _seenContentTimes = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _seenInstanceKeys = new(StringComparer.Ordinal);
     private readonly Dictionary<string, byte[]> _appIconCache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly string? _statePath;
     private bool _osListenerInitialized;
     private bool _osListenerAllowed;
+    private bool _initialBaselineDone;
     private UserNotificationListener? _listener;
+
+    public NotificationService() : this(Path.Combine(SettingsStore.AppDataDirectory, "seen_os_toasts.json"))
+    {
+    }
+
+    public NotificationService(string? statePath)
+    {
+        _statePath = statePath;
+        LoadSeenState();
+    }
 
     public IReadOnlyList<AppNotificationItem> Items => _items;
     public int UnreadCount => _items.Count(static item => !item.IsRead);
@@ -43,6 +62,51 @@ public sealed class NotificationService
             AppAumid: appAumid);
         InsertItem(item, maxCount);
         return item;
+    }
+
+    /// <summary>
+    /// Evaluates whether an OS toast should be surfaced as a new live notification,
+    /// suppressing historical startup backlogs and repeated identical banners (e.g. NVIDIA App refresh toasts).
+    /// </summary>
+    public bool TryAcceptOsToast(
+        uint toastId,
+        string appName,
+        string title,
+        string body,
+        DateTimeOffset creationTime,
+        DateTimeOffset nowUtc,
+        out bool isSilentHistory)
+    {
+        isSilentHistory = false;
+        if (!_seenOsToastIds.Add(toastId))
+        {
+            return false;
+        }
+
+        string instanceKey = $"{appName}|{title}|{body}|{creationTime.UtcTicks}";
+        if (_seenInstanceKeys.Contains(instanceKey))
+        {
+            return false;
+        }
+
+        string contentKey = $"{appName}|{title}|{body}";
+        if (_seenContentTimes.TryGetValue(contentKey, out var lastSeen) &&
+            (nowUtc - lastSeen) < DuplicateContentCooldown)
+        {
+            _seenInstanceKeys.Add(instanceKey);
+            return false;
+        }
+
+        _seenInstanceKeys.Add(instanceKey);
+        _seenContentTimes[contentKey] = nowUtc;
+
+        // First poll seeds already-sitting Action Center notifications without popping a live HUD banner
+        if (!_initialBaselineDone && (nowUtc - creationTime.ToUniversalTime()) > TimeSpan.FromSeconds(15))
+        {
+            isSilentHistory = true;
+        }
+
+        return true;
     }
 
     public async Task<IReadOnlyList<AppNotificationItem>> PollOsNotificationsAsync(int maxCount = 30)
@@ -65,15 +129,15 @@ public sealed class NotificationService
             }
 
             var notifications = await _listener.GetNotificationsAsync(NotificationKinds.Toast);
+            var nowUtc = DateTimeOffset.UtcNow;
+            bool stateDirty = false;
+
             foreach (var n in notifications)
             {
-                if (!_seenOsToastIds.Add(n.Id)) continue;
-
                 string appName = string.IsNullOrWhiteSpace(n.AppInfo?.DisplayInfo?.DisplayName)
                     ? "Windows"
                     : n.AppInfo.DisplayInfo.DisplayName;
                 string? appAumid = n.AppInfo?.AppUserModelId;
-                byte[]? appIconBytes = await TryGetAppLogoBytesAsync(n, appAumid, appName);
 
                 string title = string.Empty;
                 string body = string.Empty;
@@ -91,17 +155,35 @@ public sealed class NotificationService
 
                 if (string.IsNullOrWhiteSpace(title) && string.IsNullOrWhiteSpace(body)) continue;
 
+                string resolvedTitle = string.IsNullOrWhiteSpace(title) ? appName : title;
+                if (!TryAcceptOsToast(n.Id, appName, resolvedTitle, body, n.CreationTime, nowUtc, out bool isSilentHistory))
+                {
+                    continue;
+                }
+
+                stateDirty = true;
+                byte[]? appIconBytes = await TryGetAppLogoBytesAsync(n, appAumid, appName);
+
                 var item = new AppNotificationItem(
                     $"os_{n.Id}",
                     appName,
-                    string.IsNullOrWhiteSpace(title) ? appName : title,
+                    resolvedTitle,
                     body,
                     n.CreationTime,
-                    IsRead: false,
+                    IsRead: isSilentHistory,
                     AppIconBytes: appIconBytes,
                     AppAumid: appAumid);
                 InsertItem(item, maxCount);
-                newlyAdded.Add(item);
+                if (!isSilentHistory)
+                {
+                    newlyAdded.Add(item);
+                }
+            }
+
+            _initialBaselineDone = true;
+            if (stateDirty)
+            {
+                SaveSeenState();
             }
         }
         catch
@@ -111,6 +193,62 @@ public sealed class NotificationService
         }
 
         return newlyAdded;
+    }
+
+    private void LoadSeenState()
+    {
+        if (string.IsNullOrWhiteSpace(_statePath) || !File.Exists(_statePath)) return;
+        try
+        {
+            var json = File.ReadAllText(_statePath);
+            var dto = JsonSerializer.Deserialize<SeenToastState>(json);
+            if (dto is null) return;
+
+            var cutoff = DateTimeOffset.UtcNow.Subtract(TimeSpan.FromDays(7));
+            foreach (var inst in dto.Instances)
+            {
+                if (!string.IsNullOrWhiteSpace(inst)) _seenInstanceKeys.Add(inst);
+            }
+            foreach (var kv in dto.ContentTimes)
+            {
+                if (!string.IsNullOrWhiteSpace(kv.Key) && kv.Value >= cutoff)
+                {
+                    _seenContentTimes[kv.Key] = kv.Value;
+                }
+            }
+        }
+        catch { }
+    }
+
+    private void SaveSeenState()
+    {
+        if (string.IsNullOrWhiteSpace(_statePath)) return;
+        try
+        {
+            var dir = Path.GetDirectoryName(_statePath);
+            if (!string.IsNullOrWhiteSpace(dir)) Directory.CreateDirectory(dir);
+
+            var cutoff = DateTimeOffset.UtcNow.Subtract(TimeSpan.FromDays(7));
+            var prunedContent = _seenContentTimes
+                .Where(kv => kv.Value >= cutoff)
+                .OrderByDescending(kv => kv.Value)
+                .Take(MaxPersistedSeenKeys)
+                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+
+            var dto = new SeenToastState
+            {
+                Instances = _seenInstanceKeys.TakeLast(MaxPersistedSeenKeys).ToList(),
+                ContentTimes = prunedContent
+            };
+            File.WriteAllText(_statePath, JsonSerializer.Serialize(dto));
+        }
+        catch { }
+    }
+
+    private sealed class SeenToastState
+    {
+        public List<string> Instances { get; set; } = new();
+        public Dictionary<string, DateTimeOffset> ContentTimes { get; set; } = new();
     }
 
     public bool Remove(string id)

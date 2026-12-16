@@ -247,27 +247,16 @@ public partial class ClipboardPanelView : UserControl
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        // Minimal top row: kind icon + time only (no size), pin & remove actions right
+        // Minimal top row: time only (no kind icon or size), pin & remove actions right
         var topGrid = new Grid { Margin = new Thickness(10, 7, 6, 2) };
-        var labelRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        labelRow.Children.Add(new System.Windows.Shapes.Path
-        {
-            Width = 11,
-            Height = 11,
-            Stretch = Stretch.Uniform,
-            Stroke = item.IsImage ? imgAccent : mutedBrush,
-            StrokeThickness = 1.75,
-            Data = kindGeo,
-            Margin = new Thickness(0, 0, 6, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        });
-        labelRow.Children.Add(new TextBlock
+        var timeLabel = new TextBlock
         {
             Text = item.AgeLabel,
             Foreground = subtleBrush,
             FontSize = 10.5,
+            HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center
-        });
+        };
 
         var actionsRow = new StackPanel
         {
@@ -299,7 +288,7 @@ public partial class ClipboardPanelView : UserControl
             loc.T("Remove"),
             () => RemoveRequested?.Invoke(this, item)));
 
-        topGrid.Children.Add(labelRow);
+        topGrid.Children.Add(timeLabel);
         topGrid.Children.Add(actionsRow);
         grid.Children.Add(topGrid);
 
@@ -389,22 +378,8 @@ public partial class ClipboardPanelView : UserControl
         };
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-        var icon = new System.Windows.Shapes.Path
-        {
-            Width = 12,
-            Height = 12,
-            Stretch = Stretch.Uniform,
-            Stroke = item.IsImage ? imgAccent : mutedBrush,
-            StrokeThickness = 1.8,
-            Data = kindGeo,
-            Margin = new Thickness(0, 0, 8, 0),
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        grid.Children.Add(icon);
 
         var textCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         textCol.Children.Add(new TextBlock
@@ -421,7 +396,7 @@ public partial class ClipboardPanelView : UserControl
             FontSize = 10,
             TextTrimming = TextTrimming.CharacterEllipsis
         });
-        Grid.SetColumn(textCol, 1);
+        Grid.SetColumn(textCol, 0);
         grid.Children.Add(textCol);
 
         var actions = new StackPanel
@@ -442,7 +417,7 @@ public partial class ClipboardPanelView : UserControl
             iconBtnStyle,
             loc.T("Remove"),
             () => RemoveRequested?.Invoke(this, item)));
-        Grid.SetColumn(actions, 2);
+        Grid.SetColumn(actions, 1);
         grid.Children.Add(actions);
 
         row.Child = grid;

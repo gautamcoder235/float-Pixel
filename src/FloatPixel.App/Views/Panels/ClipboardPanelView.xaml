@@ -8,7 +8,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid Margin="0,0,0,10">
+        <Grid Margin="4,0,4,10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -39,7 +39,7 @@
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Disabled"
                       PreviewMouseWheel="ClipboardScroll_PreviewMouseWheel">
-            <StackPanel x:Name="ClipboardCardsPanel" Orientation="Horizontal" Margin="2,2,2,4"/>
+            <StackPanel x:Name="ClipboardCardsPanel" Orientation="Horizontal" Margin="6,2,6,4"/>
         </ScrollViewer>
     </Grid>
 </UserControl>

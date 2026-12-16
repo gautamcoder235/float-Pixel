@@ -20,11 +20,11 @@
                 <!-- Rounded Album Art + Glass Rim + Source App Badge -->
                 <Grid Width="96" Height="96" VerticalAlignment="Center">
                     <Grid Width="90" Height="90" HorizontalAlignment="Left" VerticalAlignment="Top">
-                        <Border Width="90" Height="90" Background="{StaticResource MediaArtPlaceholderBrush}">
+                        <Border Width="90" Height="90" ClipToBounds="True" Background="{StaticResource MediaArtPlaceholderBrush}">
                             <Border.Clip>
                                 <RectangleGeometry RadiusX="18" RadiusY="18" Rect="0,0,90,90"/>
                             </Border.Clip>
-                            <Image x:Name="MediaAlbumImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <Image x:Name="MediaAlbumImg" Source="pack://application:,,,/Assets/logo-128.png" Stretch="UniformToFill" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Border>
                         <Border Width="90" Height="90" CornerRadius="18" BorderBrush="#28FFFFFF" BorderThickness="1" IsHitTestVisible="False"/>
                     </Grid>

@@ -83,16 +83,16 @@ public partial class WebPanelView : UserControl
 
             var cardHost = new Grid
             {
-                Width = 156,
+                Width = 152,
                 Height = 62,
-                Margin = new Thickness(0, 0, 12, 12),
+                Margin = new Thickness(0, 0, 10, 10),
                 ClipToBounds = false
             };
 
             var glowHalo = new Border
             {
-                Margin = new Thickness(-8),
-                CornerRadius = new CornerRadius(20),
+                Margin = new Thickness(-7),
+                CornerRadius = new CornerRadius(17),
                 Background = ShortcutVisualHelper.CreateHoverGlowBrush(palette.Glow),
                 Opacity = 0.0,
                 IsHitTestVisible = false
@@ -102,9 +102,9 @@ public partial class WebPanelView : UserControl
             var cardScale = new ScaleTransform(1.0, 1.0);
             var cardBorder = new Border
             {
-                CornerRadius = new CornerRadius(14),
+                CornerRadius = new CornerRadius(12),
                 Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x46, 0xFF, 0xFF, 0xFF)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
                 BorderThickness = new Thickness(1),
                 ClipToBounds = true,
                 Cursor = System.Windows.Input.Cursors.Hand,
@@ -118,7 +118,7 @@ public partial class WebPanelView : UserControl
                 IsHitTestVisible = false,
                 Opacity = 0.0,
                 Background = new LinearGradientBrush(
-                    Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF),
+                    Color.FromArgb(0x36, 0xFF, 0xFF, 0xFF),
                     Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
                     new System.Windows.Point(0, 0),
                     new System.Windows.Point(0.9, 0.8))
@@ -134,8 +134,8 @@ public partial class WebPanelView : UserControl
                 Width = 34,
                 Height = 34,
                 CornerRadius = new CornerRadius(9),
-                Background = new SolidColorBrush(Color.FromArgb(0x30, 0x00, 0x00, 0x00)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x42, 0xFF, 0xFF, 0xFF)),
+                Background = new SolidColorBrush(Color.FromArgb(0x44, 0x00, 0x00, 0x00)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
                 BorderThickness = new Thickness(1),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 10, 0),
@@ -260,9 +260,9 @@ public partial class WebPanelView : UserControl
 
         var addBtn = new System.Windows.Controls.Button
         {
-            Width = 156,
+            Width = 152,
             Height = 62,
-            Margin = new Thickness(0, 0, 12, 12),
+            Margin = new Thickness(0, 0, 10, 10),
             Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
             Background = (Brush)System.Windows.Application.Current.FindResource("DropzoneBgBrush"),
             BorderBrush = (Brush)System.Windows.Application.Current.FindResource("DividerBrush"),

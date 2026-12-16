@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using FloatPixel.Core.Localization;
 using FloatPixel.Core.Services;
+using FloatPixel.Core.Settings;
 using FloatPixel.Helpers;
 using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
@@ -14,21 +15,25 @@ namespace FloatPixel.Views.Panels;
 
 public partial class WidgetsPanelView : UserControl
 {
-    private const double TimerRingSize = 68.0;
-    private const double TimerRingStroke = 4.5;
+    private double _timerRingSize = 68.0;
+    private double _timerRingStroke = 4.5;
 
     private string _savedNote = string.Empty;
     private LocalizationService? _lastLoc;
     private int _lastRemainingSeconds = -1;
     private int _lastFocusMinutes = -1;
+    private int _lastBreakMinutes = 5;
+    private bool _lastRunning;
     private bool _inBreakPhase;
     private bool _isNoteOverlayOpen;
+    private string _widgetSize = "Balanced";
 
     public event EventHandler? OpenNotificationsRequested;
     public event EventHandler? TimerToggleRequested;
     public event EventHandler? TimerMinusRequested;
     public event EventHandler? TimerPlusRequested;
     public event EventHandler<string>? NoteSaved;
+    public event EventHandler<string>? WidgetSizeChanged;
 
     public WidgetsPanelView()
     {
@@ -60,6 +65,179 @@ public partial class WidgetsPanelView : UserControl
         }
     }
 
+    public void ApplyWidgetOptions(NotchSettings settings, LocalizationService loc)
+    {
+        _lastLoc = loc;
+        string mode = NormalizeWidgetSize(settings.WidgetSize);
+        _widgetSize = mode;
+
+        SizeCompactBtn.Tag = mode == "Compact" ? "Active" : null;
+        SizeBalancedBtn.Tag = mode == "Balanced" ? "Active" : null;
+        SizeLargeBtn.Tag = mode == "Large" ? "Active" : null;
+        SizeCompactBtn.ToolTip = loc.T("Compact");
+        SizeBalancedBtn.ToolTip = loc.T("Balanced");
+        SizeLargeBtn.ToolTip = loc.T("Large");
+
+        bool showDate = settings.ShowDateWidget;
+        bool showTimer = settings.ShowTimerWidget;
+        bool showWeather = settings.ShowWeatherWidget;
+        bool showStats = settings.ShowStatsWidget;
+
+        DateCard.Visibility = showDate ? Visibility.Visible : Visibility.Collapsed;
+        TimerCard.Visibility = showTimer ? Visibility.Visible : Visibility.Collapsed;
+        WeatherCardHost.Visibility = showWeather ? Visibility.Visible : Visibility.Collapsed;
+        StatsCard.Visibility = showStats ? Visibility.Visible : Visibility.Collapsed;
+
+        bool anyTop = showDate || showTimer;
+        bool anyBottom = showWeather || showStats;
+        AllWidgetsHiddenText.Text = loc.T("All widgets are turned off");
+        AllWidgetsHiddenText.Visibility = (!anyTop && !anyBottom) ? Visibility.Visible : Visibility.Collapsed;
+
+        // Relative ratios per size option
+        var (colLeftStar, colRightStar, rowTopStar, rowBottomStar, gapPx) = mode switch
+        {
+            "Compact" => (1.02, 0.98, 1.00, 1.00, 7.0),
+            "Large" => (1.20, 0.96, 1.15, 0.85, 8.0),
+            _ => (1.14, 0.98, 1.08, 0.92, 8.0)
+        };
+
+        RowTopDef.Height = anyTop ? new GridLength(rowTopStar, GridUnitType.Star) : new GridLength(0);
+        RowGapDef.Height = (anyTop && anyBottom) ? new GridLength(gapPx) : new GridLength(0);
+        RowBottomDef.Height = anyBottom ? new GridLength(rowBottomStar, GridUnitType.Star) : new GridLength(0);
+
+        bool needSplitCols = (showDate && showTimer) || (showWeather && showStats);
+        if (needSplitCols)
+        {
+            ColLeftDef.Width = new GridLength(colLeftStar, GridUnitType.Star);
+            ColGapDef.Width = new GridLength(gapPx);
+            ColRightDef.Width = new GridLength(colRightStar, GridUnitType.Star);
+        }
+        else
+        {
+            ColLeftDef.Width = new GridLength(1, GridUnitType.Star);
+            ColGapDef.Width = new GridLength(0);
+            ColRightDef.Width = new GridLength(0);
+        }
+
+        // Dynamic column span expansion so hidden tiles leave no empty holes
+        PlaceCard(DateCard, 0, 0, showTimer ? 1 : (needSplitCols ? 3 : 1));
+        PlaceCard(TimerCard, 0, showDate ? 2 : 0, showDate ? 1 : (needSplitCols ? 3 : 1));
+        PlaceCard(WeatherCardHost, 2, 0, showStats ? 1 : (needSplitCols ? 3 : 1));
+        PlaceCard(StatsCard, 2, showWeather ? 2 : 0, showWeather ? 1 : (needSplitCols ? 3 : 1));
+
+        // Position enlarged center bell button proportionally near the grid split intersection
+        bool showCenterBell = anyTop && anyBottom;
+        CenterBellBtn.Visibility = showCenterBell ? Visibility.Visible : Visibility.Collapsed;
+        if (needSplitCols && showCenterBell)
+        {
+            double bellShiftX = ((colLeftStar - colRightStar) / Math.Max(0.2, colLeftStar + colRightStar)) * 115.0;
+            double bellShiftY = ((rowTopStar - rowBottomStar) / Math.Max(0.2, rowTopStar + rowBottomStar)) * 45.0;
+            CenterBellBtn.RenderTransform = new TranslateTransform(Math.Round(bellShiftX), Math.Round(bellShiftY));
+        }
+
+        // Proportional fonts, paddings & radial ring sizing per size mode
+        switch (mode)
+        {
+            case "Compact":
+                _timerRingSize = 54.0;
+                _timerRingStroke = 4.0;
+                CalDayNum.FontSize = 19;
+                CalDayName.FontSize = 9.5;
+                CalMonthName.FontSize = 9;
+                TimerText.FontSize = 11.5;
+                FocusTitleText.FontSize = 11.5;
+                TimerSubText.FontSize = 9.5;
+                WeatherTempText.FontSize = 22;
+                WeatherCondText.FontSize = 11;
+                WeatherHiLoText.FontSize = 9.5;
+                DateCard.Padding = new Thickness(10, 7, 16, 6);
+                TimerCard.Padding = new Thickness(14, 6, 10, 6);
+                StatsCard.Padding = new Thickness(14, 6, 10, 6);
+                break;
+
+            case "Large":
+                _timerRingSize = 64.0;
+                _timerRingStroke = 4.8;
+                CalDayNum.FontSize = 26;
+                CalDayName.FontSize = 11;
+                CalMonthName.FontSize = 10.5;
+                TimerText.FontSize = 13;
+                FocusTitleText.FontSize = 13;
+                TimerSubText.FontSize = 10.5;
+                WeatherTempText.FontSize = 29;
+                WeatherCondText.FontSize = 12.5;
+                WeatherHiLoText.FontSize = 10.5;
+                DateCard.Padding = new Thickness(13, 10, 18, 9);
+                TimerCard.Padding = new Thickness(14, 8, 10, 8);
+                StatsCard.Padding = new Thickness(15, 8, 10, 8);
+                break;
+
+            default: // Balanced
+                _timerRingSize = 64.0;
+                _timerRingStroke = 4.5;
+                CalDayNum.FontSize = 23;
+                CalDayName.FontSize = 10.5;
+                CalMonthName.FontSize = 10;
+                TimerText.FontSize = 12.5;
+                FocusTitleText.FontSize = 12.5;
+                TimerSubText.FontSize = 10.5;
+                WeatherTempText.FontSize = 26;
+                WeatherCondText.FontSize = 12;
+                WeatherHiLoText.FontSize = 10.5;
+                DateCard.Padding = new Thickness(12, 9, 18, 8);
+                TimerCard.Padding = new Thickness(15, 8, 11, 8);
+                StatsCard.Padding = new Thickness(16, 8, 11, 7);
+                break;
+        }
+
+        TimerRingHost.Width = _timerRingSize;
+        TimerRingHost.Height = _timerRingSize;
+        TimerTrackEllipse.Width = _timerRingSize;
+        TimerTrackEllipse.Height = _timerRingSize;
+        TimerTrackEllipse.StrokeThickness = _timerRingStroke;
+        TimerProgressArc.Width = _timerRingSize;
+        TimerProgressArc.Height = _timerRingSize;
+        TimerProgressArc.StrokeThickness = _timerRingStroke;
+
+        if (_lastFocusMinutes > 0 && _lastRemainingSeconds >= 0)
+        {
+            UpdateTimer(_lastRemainingSeconds, _lastFocusMinutes, _lastBreakMinutes, _lastRunning);
+        }
+    }
+
+    private static string NormalizeWidgetSize(string? size)
+    {
+        if (string.Equals(size, "Compact", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(size, "S", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Compact";
+        }
+
+        if (string.Equals(size, "Large", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(size, "L", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Large";
+        }
+
+        return "Balanced";
+    }
+
+    private static void PlaceCard(UIElement card, int row, int col, int colSpan)
+    {
+        Grid.SetRow(card, row);
+        Grid.SetColumn(card, col);
+        Grid.SetColumnSpan(card, Math.Max(1, colSpan));
+    }
+
+    private void WidgetSizeBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not System.Windows.Controls.Button btn) return;
+        string next = NormalizeWidgetSize(btn.Tag as string ?? btn.Content?.ToString());
+        if (string.Equals(next, _widgetSize, StringComparison.Ordinal)) return;
+        _widgetSize = next;
+        WidgetSizeChanged?.Invoke(this, next);
+    }
+
     public void BuildCalendar(Brush accentBrush, LocalizationService loc)
     {
         _lastLoc = loc;
@@ -76,7 +254,8 @@ public partial class WidgetsPanelView : UserControl
         CalDayName.Text = now.ToString("ddd", culture).ToUpperInvariant();
         CalMonthName.Text = now.ToString("MMM", culture).ToUpperInvariant();
         int week = culture.Calendar.GetWeekOfYear(now, CalendarWeekRule.FirstFourDayWeek, DayOfWeek.Sunday);
-        CalWeekLabel.Text = loc.T("Week {0}", week);
+        CalWeekLabel.Text = $"W{week}";
+        CalWeekLabel.ToolTip = loc.T("Week {0}", week);
 
         CalWeekStrip.Children.Clear();
         var startOfWeek = now.Date.AddDays(-(int)now.DayOfWeek);
@@ -256,6 +435,8 @@ public partial class WidgetsPanelView : UserControl
 
         _lastRemainingSeconds = safeRemaining;
         _lastFocusMinutes = focusMinutes;
+        _lastBreakMinutes = breakMinutes;
+        _lastRunning = running;
 
         int phaseTotalSeconds = _inBreakPhase ? breakTotalSeconds : focusTotalSeconds;
         double progress = Math.Clamp((double)safeRemaining / Math.Max(1, phaseTotalSeconds), 0.0, 1.0);
@@ -272,7 +453,7 @@ public partial class WidgetsPanelView : UserControl
         }
         TimerToggleBtn.SetResourceReference(System.Windows.Controls.Control.BackgroundProperty, running ? "ActiveAccentBrush" : "WhitePillBgBrush");
 
-        TimerProgressArc.Data = BuildProgressArcGeometry(progress, TimerRingSize, TimerRingStroke);
+        TimerProgressArc.Data = BuildProgressArcGeometry(progress, _timerRingSize, _timerRingStroke);
     }
 
     private static Geometry? BuildProgressArcGeometry(double progress, double size, double strokeThickness)

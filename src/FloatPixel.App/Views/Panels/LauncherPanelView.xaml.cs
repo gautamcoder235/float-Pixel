@@ -96,8 +96,8 @@ public partial class LauncherPanelView : UserControl
                 var slotHost = new Grid { Width = 64, Height = 64, ClipToBounds = false };
                 var glowHalo = new Border
                 {
-                    Margin = new Thickness(-7),
-                    CornerRadius = new CornerRadius(20),
+                    Margin = new Thickness(-6),
+                    CornerRadius = new CornerRadius(15),
                     Background = ShortcutVisualHelper.CreateHoverGlowBrush(palette.Glow),
                     Opacity = 0.0,
                     IsHitTestVisible = false
@@ -107,9 +107,9 @@ public partial class LauncherPanelView : UserControl
                 var slotScale = new ScaleTransform(1.0, 1.0);
                 var slotBorder = new Border
                 {
-                    CornerRadius = new CornerRadius(15),
+                    CornerRadius = new CornerRadius(12),
                     Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End),
-                    BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x46, 0xFF, 0xFF, 0xFF)),
+                    BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x28, 0xFF, 0xFF, 0xFF)),
                     BorderThickness = new Thickness(1),
                     ClipToBounds = true,
                     Cursor = System.Windows.Input.Cursors.Hand,
@@ -123,7 +123,7 @@ public partial class LauncherPanelView : UserControl
                     IsHitTestVisible = false,
                     Opacity = 0.0,
                     Background = new LinearGradientBrush(
-                        System.Windows.Media.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF),
+                        System.Windows.Media.Color.FromArgb(0x34, 0xFF, 0xFF, 0xFF),
                         System.Windows.Media.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
                         new System.Windows.Point(0, 0),
                         new System.Windows.Point(1, 0.9))

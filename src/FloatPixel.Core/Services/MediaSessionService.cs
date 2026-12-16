@@ -13,20 +13,42 @@ public sealed record MediaStateSnapshot(
     TimeSpan Duration,
     byte[]? ThumbnailBytes);
 
-public sealed class MediaSessionService
+public sealed class MediaSessionService : IDisposable
 {
+    private readonly object _sync = new();
     private GlobalSystemMediaTransportControlsSessionManager? _manager;
+    private GlobalSystemMediaTransportControlsSession? _subscribedSession;
+    private bool _managerHooked;
+    private bool _disposed;
     private string? _lastTrackKey;
     private byte[]? _cachedThumbnail;
+
+    public event EventHandler? MediaChanged;
+
+    public async Task StartListeningAsync()
+    {
+        if (_disposed) return;
+        try
+        {
+            var mgr = await EnsureManagerAsync().ConfigureAwait(false);
+            AttachActiveSession(mgr?.GetCurrentSession());
+        }
+        catch { }
+    }
 
     public async Task<MediaStateSnapshot> GetCurrentAsync()
     {
         try
         {
-            _manager ??= await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
-            var session = _manager?.GetCurrentSession();
+            var mgr = await EnsureManagerAsync().ConfigureAwait(false);
+            var session = mgr?.GetCurrentSession();
+            AttachActiveSession(session);
             if (session is null)
+            {
+                _lastTrackKey = null;
+                _cachedThumbnail = null;
                 return new MediaStateSnapshot(false, string.Empty, string.Empty, string.Empty, false, TimeSpan.Zero, TimeSpan.Zero, null);
+            }
 
             var props = await session.TryGetMediaPropertiesAsync();
             var info = session.GetPlaybackInfo();
@@ -34,8 +56,14 @@ public sealed class MediaSessionService
 
             string title = props?.Title ?? string.Empty;
             string artist = props?.Artist ?? string.Empty;
-            string trackKey = $"{title}|{artist}";
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                _lastTrackKey = null;
+                _cachedThumbnail = null;
+                return new MediaStateSnapshot(false, string.Empty, string.Empty, session.SourceAppUserModelId ?? string.Empty, false, TimeSpan.Zero, TimeSpan.Zero, null);
+            }
 
+            string trackKey = $"{title}|{artist}";
             if (!string.Equals(trackKey, _lastTrackKey, StringComparison.Ordinal))
             {
                 _lastTrackKey = trackKey;
@@ -69,7 +97,109 @@ public sealed class MediaSessionService
         }
         catch
         {
+            _lastTrackKey = null;
+            _cachedThumbnail = null;
             return new MediaStateSnapshot(false, string.Empty, string.Empty, string.Empty, false, TimeSpan.Zero, TimeSpan.Zero, null);
+        }
+    }
+
+    private async Task<GlobalSystemMediaTransportControlsSessionManager?> EnsureManagerAsync()
+    {
+        if (_manager is not null) return _manager;
+        var mgr = await GlobalSystemMediaTransportControlsSessionManager.RequestAsync();
+        lock (_sync)
+        {
+            _manager ??= mgr;
+            if (_manager is not null && !_managerHooked && !_disposed)
+            {
+                _managerHooked = true;
+                _manager.CurrentSessionChanged += OnManagerSessionChanged;
+                _manager.SessionsChanged += OnManagerSessionChanged;
+            }
+        }
+        return _manager;
+    }
+
+    private void AttachActiveSession(GlobalSystemMediaTransportControlsSession? session)
+    {
+        lock (_sync)
+        {
+            if (ReferenceEquals(_subscribedSession, session)) return;
+
+            if (_subscribedSession is not null)
+            {
+                try
+                {
+                    _subscribedSession.PlaybackInfoChanged -= OnSessionPlaybackChanged;
+                    _subscribedSession.MediaPropertiesChanged -= OnSessionPropertiesChanged;
+                    _subscribedSession.TimelinePropertiesChanged -= OnSessionTimelineChanged;
+                }
+                catch { }
+            }
+
+            _subscribedSession = session;
+            if (_subscribedSession is not null && !_disposed)
+            {
+                try
+                {
+                    _subscribedSession.PlaybackInfoChanged += OnSessionPlaybackChanged;
+                    _subscribedSession.MediaPropertiesChanged += OnSessionPropertiesChanged;
+                    _subscribedSession.TimelinePropertiesChanged += OnSessionTimelineChanged;
+                }
+                catch { }
+            }
+        }
+    }
+
+    private void OnManagerSessionChanged(GlobalSystemMediaTransportControlsSessionManager sender, object args)
+    {
+        try
+        {
+            AttachActiveSession(sender.GetCurrentSession());
+        }
+        catch { }
+        MediaChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnSessionPlaybackChanged(GlobalSystemMediaTransportControlsSession sender, PlaybackInfoChangedEventArgs args)
+        => MediaChanged?.Invoke(this, EventArgs.Empty);
+
+    private void OnSessionPropertiesChanged(GlobalSystemMediaTransportControlsSession sender, MediaPropertiesChangedEventArgs args)
+    {
+        _lastTrackKey = null; // Force fresh artwork/metadata read when track properties change
+        MediaChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnSessionTimelineChanged(GlobalSystemMediaTransportControlsSession sender, TimelinePropertiesChangedEventArgs args)
+        => MediaChanged?.Invoke(this, EventArgs.Empty);
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_subscribedSession is not null)
+            {
+                try
+                {
+                    _subscribedSession.PlaybackInfoChanged -= OnSessionPlaybackChanged;
+                    _subscribedSession.MediaPropertiesChanged -= OnSessionPropertiesChanged;
+                    _subscribedSession.TimelinePropertiesChanged -= OnSessionTimelineChanged;
+                }
+                catch { }
+                _subscribedSession = null;
+            }
+            if (_manager is not null && _managerHooked)
+            {
+                try
+                {
+                    _manager.CurrentSessionChanged -= OnManagerSessionChanged;
+                    _manager.SessionsChanged -= OnManagerSessionChanged;
+                }
+                catch { }
+                _managerHooked = false;
+            }
         }
     }
 

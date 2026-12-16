@@ -139,22 +139,81 @@ public partial class ControlsPanelView : UserControl
             SetSliderTarget(isBrightness: true, c.BrightnessPercent / 100.0);
         }
 
-        var activeTile = (Brush)System.Windows.Application.Current.FindResource("TileActiveBlueBrush");
-        var idleTile = (Brush)System.Windows.Application.Current.FindResource("TileSurfaceBrush");
+        ApplyControlTileState(
+            TileWifi, TileWifiIcon, TileWifiTitle, TileWifiSub,
+            isActive: c.WifiOn,
+            subtitle: loc.T(c.WifiOn ? "On" : "Off"),
+            TileWifiChevron);
 
-        TileWifiSub.Text = loc.T(c.WifiOn ? "On" : "Off");
-        TileWifi.Background = c.WifiOn ? activeTile : idleTile;
+        ApplyControlTileState(
+            TileBluetooth, TileBluetoothIcon, TileBluetoothTitle, TileBluetoothSub,
+            isActive: c.BluetoothOn,
+            subtitle: c.BluetoothAvailable ? loc.T(c.BluetoothOn ? "On" : "Off") : loc.T("n/a"),
+            TileBluetoothChevron);
 
-        TileBluetoothSub.Text = c.BluetoothAvailable ? loc.T(c.BluetoothOn ? "On" : "Off") : loc.T("n/a");
-        TileBluetooth.Background = c.BluetoothOn ? activeTile : idleTile;
+        ApplyControlTileState(
+            TileNightLight, TileNightLightIcon, TileNightLightTitle, TileNightLightSub,
+            isActive: false,
+            subtitle: loc.T("Settings"),
+            TileNightLightChevron);
 
-        TileFocusSub.Text = focusActive ? loc.T("focus") : loc.T("Off");
-        TileMuteSub.Text = c.IsMuted ? loc.T("Muted") : loc.T("Sound on");
-        TileSoundSub.Text = c.DefaultSpeakerName;
+        ApplyControlTileState(
+            TileFocus, TileFocusIcon, TileFocusTitle, TileFocusSub,
+            isActive: focusActive,
+            subtitle: focusActive ? loc.T("focus") : loc.T("Off"));
+
+        ApplyControlTileState(
+            TileMute, TileMuteIcon, TileMuteTitle, TileMuteSub,
+            isActive: c.IsMuted,
+            subtitle: c.IsMuted ? loc.T("Muted") : loc.T("Sound on"));
+
+        ApplyControlTileState(
+            TileSound, TileSoundIcon, TileSoundTitle, TileSoundSub,
+            isActive: false,
+            subtitle: c.DefaultSpeakerName,
+            TileSoundChevron);
 
         SetPowerPill(PowerBatteryBtn, c.PowerMode == PowerModeKind.Battery);
         SetPowerPill(PowerBalancedBtn, c.PowerMode == PowerModeKind.Balanced);
         SetPowerPill(PowerPerfBtn, c.PowerMode == PowerModeKind.Performance);
+    }
+
+    private static readonly SolidColorBrush ActiveTileIconBrush = CreateFrozenBrush(0xFF, 0xFF, 0xFF);
+    private static readonly SolidColorBrush ActiveTileSubBrush = CreateFrozenBrush(0xE0, 0xEE, 0xFF);
+
+    private static SolidColorBrush CreateFrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static void ApplyControlTileState(
+        System.Windows.Controls.Button tile,
+        System.Windows.Shapes.Path icon,
+        TextBlock title,
+        TextBlock sub,
+        bool isActive,
+        string subtitle,
+        System.Windows.Shapes.Path? chevron = null)
+    {
+        tile.Tag = isActive ? "Active" : null;
+        sub.Text = subtitle;
+
+        if (isActive)
+        {
+            icon.Stroke = ActiveTileIconBrush;
+            title.Foreground = ActiveTileIconBrush;
+            sub.Foreground = ActiveTileSubBrush;
+            if (chevron is not null) chevron.Stroke = ActiveTileSubBrush;
+        }
+        else
+        {
+            icon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondaryBrush");
+            title.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            sub.SetResourceReference(TextBlock.ForegroundProperty, "TextSubtleBrush");
+            chevron?.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextMutedBrush");
+        }
     }
 
     public void SetPowerPlans(IReadOnlyList<(string Id, string Name, bool IsActive)> plans)
@@ -300,13 +359,10 @@ public partial class ControlsPanelView : UserControl
                 var btn = new System.Windows.Controls.Button
                 {
                     Style = tileStyle,
+                    Tag = item.IsActive ? "Active" : null,
                     HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch,
                     Margin = new Thickness(0, 0, 0, 6)
                 };
-                if (item.IsActive)
-                {
-                    btn.Background = activeTileBrush;
-                }
 
                 var row = new Grid();
                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

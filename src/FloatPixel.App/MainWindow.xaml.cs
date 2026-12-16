@@ -108,6 +108,10 @@ public partial class MainWindow : Window
     private bool _isMusicPlaying;
     private bool _isCompactHovered;
     private bool _hasActiveDownload;
+    private ActiveDownloadInfo? _lastActiveDownload;
+    private bool _isMediaRefreshRunning;
+    private bool _mediaRefreshQueued;
+    private static readonly BitmapImage DefaultCompactLogo = CreateDefaultCompactLogo();
     private SystemMetricsSnapshot? _lastMetricsSnap;
     private int _lastTabIndex;
     private bool _isTickRunning;
@@ -136,7 +140,7 @@ public partial class MainWindow : Window
     private IntPtr _hwnd;
     private byte[]? _lastThumbBytes;
     private Brush? _mediaAlbumBrush;
-    private BitmapImage? _mediaAlbumBmp;
+    private ImageSource? _mediaAlbumBmp;
     private MediaStateSnapshot? _lastMedia;
     private WeatherSnapshot? _lastWeather;
     private IReadOnlyList<AgentActivityItem>? _latestAgents;
@@ -230,6 +234,7 @@ public partial class MainWindow : Window
         _focusRemainingSeconds = Math.Max(1, _settings.FocusMinutes) * 60;
         PanelWidgets.UpdateTimer(_focusRemainingSeconds, _settings.FocusMinutes, _settings.BreakMinutes, _focusRunning);
         PanelWidgets.BuildCalendar(GetAccentBrush(), _loc);
+        PanelWidgets.ApplyWidgetOptions(_settings, _loc);
         PanelWidgets.SetNoteText(_settings.NoteText);
         PanelSettings.RefreshUi();
         PanelWeb.Bind(_settings, _loc, () => SettingsStore.Save(_settings));
@@ -259,6 +264,8 @@ public partial class MainWindow : Window
         _downloads.IsEnabled = _settings.WatchDownloads;
         _downloads.DownloadCompleted += (path, name) => Dispatcher.Invoke(() => OnDownloadCompleted(path, name));
         _discord.StateChanged += (_, discordSnap) => Dispatcher.InvokeAsync(() => OnDiscordStateChanged(discordSnap));
+        _media.MediaChanged += (_, _) => _ = Dispatcher.InvokeAsync(() => RefreshMediaOnlyAsync());
+        _ = _media.StartListeningAsync();
         PanelCall.ApplyDiscordSnapshot(_discord.GetSnapshot(), _loc);
 
         var startPanel = ParsePanel(_settings.OpenOn.Equals("music", StringComparison.OrdinalIgnoreCase)
@@ -348,9 +355,9 @@ public partial class MainWindow : Window
 
     private void WirePanelEvents()
     {
-        PanelMedia.PreviousClicked += async (_, _) => await _media.PreviousTrackAsync();
-        PanelMedia.PlayPauseClicked += async (_, _) => await _media.TogglePlayPauseAsync();
-        PanelMedia.NextClicked += async (_, _) => await _media.NextTrackAsync();
+        PanelMedia.PreviousClicked += async (_, _) => { await _media.PreviousTrackAsync(); await RefreshMediaOnlyAsync(); };
+        PanelMedia.PlayPauseClicked += async (_, _) => { await _media.TogglePlayPauseAsync(); await RefreshMediaOnlyAsync(); };
+        PanelMedia.NextClicked += async (_, _) => { await _media.NextTrackAsync(); await RefreshMediaOnlyAsync(); };
         PanelMedia.VolumeChanged += (_, pct) =>
         {
             if (_isInitializingUi || !_isExpanded) return;
@@ -363,6 +370,7 @@ public partial class MainWindow : Window
             {
                 var target = TimeSpan.FromTicks((long)(media.Duration.Ticks * Math.Clamp(ratio, 0.0, 1.0)));
                 await _media.SeekAsync(target);
+                await RefreshMediaOnlyAsync();
             }
         };
         PanelMedia.MusicMuteToggled += async (_, _) =>
@@ -490,6 +498,12 @@ public partial class MainWindow : Window
         PanelWidgets.NoteSaved += (_, note) =>
         {
             _settings.NoteText = note;
+            SettingsStore.Save(_settings);
+        };
+        PanelWidgets.WidgetSizeChanged += (_, size) =>
+        {
+            _settings.WidgetSize = size;
+            PanelWidgets.ApplyWidgetOptions(_settings, _loc);
             SettingsStore.Save(_settings);
         };
 
@@ -707,6 +721,7 @@ public partial class MainWindow : Window
         _obs.Dispose();
         _twitchChat.Dispose();
         _discord.Dispose();
+        _media.Dispose();
 
         base.OnClosed(e);
     }
@@ -741,6 +756,24 @@ public partial class MainWindow : Window
         if (appRes[fontKey] is FontFamily chosenFont)
         {
             appRes["ActiveUiFont"] = chosenFont;
+        }
+
+        string timeFontKey = (_settings.TimeFont ?? "mono").ToLowerInvariant() switch
+        {
+            "ui" => fontKey,
+            "pixel" => "GeistPixelFont",
+            "geist" => "GeistFont",
+            "inter" => "InterFont",
+            "manrope" => "ManropeFont",
+            "notosans" => "NotoSansFont",
+            "nunito" => "NunitoFont",
+            "roboto" => "RobotoFont",
+            "quicksand" => "QuicksandFont",
+            _ => "GeistMonoFont"
+        };
+        if (appRes[timeFontKey] is FontFamily chosenTimeFont)
+        {
+            appRes["ActiveTimeFont"] = chosenTimeFont;
         }
 
         string accentKey = (_settings.Accent ?? "green").ToLowerInvariant() switch
@@ -1806,7 +1839,9 @@ public partial class MainWindow : Window
         if (!_isInitializingUi) SettingsStore.Save(_settings);
         if (_isExpanded)
         {
-            double targetAmbient = (_activePanel == CardPanel.Media && _mediaAlbumBmp is not null) ? 1.0 : 0.0;
+            double targetAmbient = (_activePanel == CardPanel.Media && _mediaAlbumBmp is not null)
+                ? (_isMusicPlaying ? 1.0 : 0.52)
+                : 0.0;
             if (EffectiveReduceMotion)
             {
                 _ambientOpacitySpring.Snap(targetAmbient);
@@ -2011,6 +2046,7 @@ public partial class MainWindow : Window
             var privacyState = bgTelemetry.priv;
             var activeDownload = bgTelemetry.dl;
             _lastMetricsSnap = snap;
+            _lastActiveDownload = activeDownload;
             _hasActiveDownload = activeDownload is not null;
 
             var netText = $"D {FormatRate(snap.DownloadBytesPerSec)}    U {FormatRate(snap.UploadBytesPerSec)}";
@@ -2074,75 +2110,7 @@ public partial class MainWindow : Window
             }
 
             var media = await _media.GetCurrentAsync();
-            _lastMedia = media;
-            _isMusicPlaying = media.HasSession && media.IsPlaying;
-            _showVisualizer = _isMusicPlaying && !EffectiveReduceMotion && !string.Equals(_settings.Visualizer, "off", StringComparison.OrdinalIgnoreCase);
-            SetCompactVisualizerVisible(_showVisualizer);
-            if (_showVisualizer) EnsureRenderLoop();
-
-            if (media.HasSession && !string.IsNullOrWhiteSpace(media.Title))
-            {
-                SetCompactCenterText(media.Title, $"media:{media.Title}");
-                if (media.ThumbnailBytes is not null && !ReferenceEquals(media.ThumbnailBytes, _lastThumbBytes))
-                {
-                    _lastThumbBytes = media.ThumbnailBytes;
-                    _mediaAlbumBmp = LoadBitmap(media.ThumbnailBytes);
-                    if (_mediaAlbumBmp is not null)
-                    {
-                        CompactArtImg.Source = _mediaAlbumBmp;
-                        if (!_isInitializingUi && IsVisible)
-                        {
-                            SmoothReveal.PulseImageChange(CompactArtImg, 220);
-                        }
-                        IslandAmbientArtImg.Source = CreateAmbientBlurBitmap(media.ThumbnailBytes) ?? _mediaAlbumBmp;
-                        var dominant = ExtractDominantColor(media.ThumbnailBytes);
-                        _mediaAlbumBrush = new SolidColorBrush(dominant);
-                        _mediaAlbumBrush.Freeze();
-
-                        var glow = new RadialGradientBrush(
-                            Color.FromArgb(145, dominant.R, dominant.G, dominant.B),
-                            Color.FromArgb(0, dominant.R, dominant.G, dominant.B))
-                        {
-                            GradientOrigin = new System.Windows.Point(0.24, 0.45),
-                            Center = new System.Windows.Point(0.24, 0.45),
-                            RadiusX = 0.72,
-                            RadiusY = 0.85
-                        };
-                        glow.Freeze();
-                        IslandAmbientColorTint.Background = glow;
-
-                        if (_isExpanded && _activePanel == CardPanel.Media)
-                        {
-                            _ambientOpacitySpring.Target = 1.0;
-                            EnsureRenderLoop();
-                        }
-                    }
-                }
-            }
-            else
-            {
-                if (string.Equals(_settings.IdleShows, "weather", StringComparison.OrdinalIgnoreCase))
-                {
-                    _lastWeather = await _weather.GetWeatherAsync(_settings.WeatherLatitude, _settings.WeatherLongitude, _settings.WeatherFahrenheit);
-                }
-                if (activeDownload is not null)
-                {
-                    SetCompactCenterText(
-                        $"{DownloadsWatcherService.FormatRate(activeDownload.BytesPerSecond)} · {activeDownload.FileName}",
-                        $"dl:{activeDownload.FileName}");
-                }
-                else if (_isCompactHovered && !_isExpanded && !string.IsNullOrWhiteSpace(_settings.HoverText))
-                {
-                    SetCompactCenterText(_settings.HoverText.Trim(), "hover");
-                }
-                else
-                {
-                    SetCompactCenterText(BuildCompactIdleText(now, snap), $"idle:{_settings.IdleShows}");
-                }
-            }
-
-            UpdateCompactDesiredWidth();
-            PanelMedia.UpdateMedia(media, _mediaAlbumBrush ?? GetAccentBrush(), _mediaAlbumBmp, _mediaAlbumBrush, _loc);
+            await ApplyMediaSnapshotAsync(media, now, activeDownload, snap);
 
             if (_customTaskbar is { IsVisible: true })
             {
@@ -2254,7 +2222,9 @@ public partial class MainWindow : Window
 
         return (_settings.IdleShows ?? "empty").ToLowerInvariant() switch
         {
-            "clock" => ClockFormatter.FormatDate(now, _settings, CultureInfo.CurrentCulture),
+            "clock" => _settings.CompactShowDate && _settings.ShowCompactClock
+                ? now.ToString("dddd", CultureInfo.CurrentCulture)
+                : ClockFormatter.FormatDate(now, _settings, CultureInfo.CurrentCulture),
             "weather" => _lastWeather is not null
                 ? $"{_lastWeather.Temp}{_lastWeather.UnitSymbol} · {_loc.T(_lastWeather.Condition)}"
                 : _loc.T("Weather"),
@@ -2289,8 +2259,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            CompactView.Measure(new System.Windows.Size(360, 26));
-            double desired = Math.Clamp(Math.Ceiling(CompactView.DesiredSize.Width) + 22.0, MotionSpec.CompactWidth, 356.0);
+            CompactView.Measure(new System.Windows.Size(440, 26));
+            double desired = Math.Clamp(Math.Ceiling(CompactView.DesiredSize.Width) + 22.0, MotionSpec.CompactWidth, 432.0);
             if (_isInitializingUi || EffectiveReduceMotion)
             {
                 _compactWidthSpring.Snap(desired);
@@ -2609,6 +2579,7 @@ public partial class MainWindow : Window
         UpdateCompactDesiredWidth();
         RepositionIsland();
         PanelWidgets.BuildCalendar(GetAccentBrush(), _loc);
+        PanelWidgets.ApplyWidgetOptions(_settings, _loc);
         PanelWidgets.UpdateClockAndCountdown(
             DateTime.Now,
             _settings.TimeFormat,
@@ -2786,6 +2757,30 @@ public partial class MainWindow : Window
         }
         catch { }
         return Color.FromRgb(34, 197, 94);
+    }
+
+    private static BitmapSource? LoadCenteredAlbumBitmap(byte[] bytes)
+    {
+        try
+        {
+            var raw = LoadBitmap(bytes);
+            if (raw is null) return null;
+            int w = raw.PixelWidth;
+            int h = raw.PixelHeight;
+            if (w <= 0 || h <= 0) return raw;
+            if (w == h) return raw;
+
+            int side = Math.Min(w, h);
+            int cropX = Math.Max(0, (w - side) / 2);
+            int cropY = Math.Max(0, (h - side) / 2);
+            var cropped = new CroppedBitmap(raw, new Int32Rect(cropX, cropY, side, side));
+            cropped.Freeze();
+            return cropped;
+        }
+        catch
+        {
+            return LoadBitmap(bytes);
+        }
     }
 
     private static BitmapImage? LoadBitmap(byte[] bytes)
@@ -3124,6 +3119,164 @@ public partial class MainWindow : Window
         {
             SmoothReveal.FadeIn(CompactCenterText, 0, 175, fromOpacity: 0.2);
         }
+    }
+
+    private static BitmapImage CreateDefaultCompactLogo()
+    {
+        var bmp = new BitmapImage(new Uri("pack://application:,,,/Assets/logo-128.png"));
+        bmp.Freeze();
+        return bmp;
+    }
+
+    private async Task RefreshMediaOnlyAsync()
+    {
+        if (_isMediaRefreshRunning)
+        {
+            _mediaRefreshQueued = true;
+            return;
+        }
+        _isMediaRefreshRunning = true;
+        try
+        {
+            do
+            {
+                _mediaRefreshQueued = false;
+                var media = await _media.GetCurrentAsync();
+                await ApplyMediaSnapshotAsync(media, DateTime.Now, _lastActiveDownload, _lastMetricsSnap);
+            }
+            while (_mediaRefreshQueued);
+        }
+        catch { }
+        finally
+        {
+            _isMediaRefreshRunning = false;
+        }
+    }
+
+    private async Task ApplyMediaSnapshotAsync(
+        MediaStateSnapshot media,
+        DateTime now,
+        ActiveDownloadInfo? activeDownload,
+        SystemMetricsSnapshot? snap)
+    {
+        _lastMedia = media;
+        bool hasTrack = media.HasSession && !string.IsNullOrWhiteSpace(media.Title);
+        _isMusicPlaying = hasTrack && media.IsPlaying;
+        _showVisualizer = _isMusicPlaying && !EffectiveReduceMotion && !string.Equals(_settings.Visualizer, "off", StringComparison.OrdinalIgnoreCase);
+        SetCompactVisualizerVisible(_showVisualizer);
+        if (_showVisualizer) EnsureRenderLoop();
+
+        if (hasTrack)
+        {
+            if (media.ThumbnailBytes is not null && !ReferenceEquals(media.ThumbnailBytes, _lastThumbBytes))
+            {
+                _lastThumbBytes = media.ThumbnailBytes;
+                _mediaAlbumBmp = LoadCenteredAlbumBitmap(media.ThumbnailBytes);
+                if (_mediaAlbumBmp is not null)
+                {
+                    IslandAmbientArtImg.Source = CreateAmbientBlurBitmap(media.ThumbnailBytes) ?? _mediaAlbumBmp;
+                    var dominant = ExtractDominantColor(media.ThumbnailBytes);
+                    _mediaAlbumBrush = new SolidColorBrush(dominant);
+                    _mediaAlbumBrush.Freeze();
+
+                    var glow = new RadialGradientBrush(
+                        Color.FromArgb(145, dominant.R, dominant.G, dominant.B),
+                        Color.FromArgb(0, dominant.R, dominant.G, dominant.B))
+                    {
+                        GradientOrigin = new System.Windows.Point(0.24, 0.45),
+                        Center = new System.Windows.Point(0.24, 0.45),
+                        RadiusX = 0.72,
+                        RadiusY = 0.85
+                    };
+                    glow.Freeze();
+                    IslandAmbientColorTint.Background = glow;
+                }
+            }
+            else if (media.ThumbnailBytes is null && _lastThumbBytes is not null)
+            {
+                ClearCachedAlbumArt();
+            }
+
+            if (media.IsPlaying)
+            {
+                SetCompactCenterText(media.Title, $"media:{media.Title}");
+                var targetArt = _mediaAlbumBmp ?? DefaultCompactLogo;
+                if (!ReferenceEquals(CompactArtImg.Source, targetArt))
+                {
+                    CompactArtImg.Source = targetArt;
+                    if (!_isInitializingUi && IsVisible && _mediaAlbumBmp is not null)
+                    {
+                        SmoothReveal.PulseImageChange(CompactArtImg, 220);
+                    }
+                }
+            }
+            else
+            {
+                // Paused: quickly return compact capsule to clean non-playing formatting while keeping track in expanded Media view
+                ApplyCompactIdleContentAndArt(now, activeDownload, snap);
+            }
+
+            if (_isExpanded && _activePanel == CardPanel.Media && _mediaAlbumBmp is not null)
+            {
+                _ambientOpacitySpring.Target = media.IsPlaying ? 1.0 : 0.52;
+                EnsureRenderLoop();
+            }
+        }
+        else
+        {
+            // Media app closed or playback cleared: reset all artwork, ambient glow, and compact formatting immediately
+            ClearCachedAlbumArt();
+            if (string.Equals(_settings.IdleShows, "weather", StringComparison.OrdinalIgnoreCase))
+            {
+                _lastWeather = await _weather.GetWeatherAsync(_settings.WeatherLatitude, _settings.WeatherLongitude, _settings.WeatherFahrenheit);
+            }
+            ApplyCompactIdleContentAndArt(now, activeDownload, snap);
+            _ambientOpacitySpring.Target = 0.0;
+            EnsureRenderLoop();
+        }
+
+        UpdateCompactDesiredWidth();
+        PanelMedia.UpdateMedia(media, _mediaAlbumBrush ?? GetAccentBrush(), _mediaAlbumBmp, _mediaAlbumBrush, _loc);
+
+        if (_customTaskbar is { IsVisible: true })
+        {
+            _customTaskbar.UpdateNowPlaying(media.Title, media.Artist, media.IsPlaying, _mediaAlbumBmp);
+        }
+    }
+
+    private void ApplyCompactIdleContentAndArt(DateTime now, ActiveDownloadInfo? activeDownload, SystemMetricsSnapshot? snap)
+    {
+        if (!ReferenceEquals(CompactArtImg.Source, DefaultCompactLogo))
+        {
+            CompactArtImg.Source = DefaultCompactLogo;
+        }
+        if (activeDownload is not null)
+        {
+            SetCompactCenterText(
+                $"{DownloadsWatcherService.FormatRate(activeDownload.BytesPerSecond)} · {activeDownload.FileName}",
+                $"dl:{activeDownload.FileName}");
+        }
+        else if (_isCompactHovered && !_isExpanded && !string.IsNullOrWhiteSpace(_settings.HoverText))
+        {
+            SetCompactCenterText(_settings.HoverText.Trim(), "hover");
+        }
+        else
+        {
+            SetCompactCenterText(BuildCompactIdleText(now, snap), $"idle:{_settings.IdleShows}");
+        }
+    }
+
+    private void ClearCachedAlbumArt()
+    {
+        _lastThumbBytes = null;
+        _mediaAlbumBmp = null;
+        _mediaAlbumBrush = null;
+        if (!ReferenceEquals(CompactArtImg.Source, DefaultCompactLogo))
+        {
+            CompactArtImg.Source = DefaultCompactLogo;
+        }
+        IslandAmbientArtImg.Source = null;
+        IslandAmbientColorTint.Background = System.Windows.Media.Brushes.Transparent;
     }
 
     private void OpenSettings_Click(object sender, RoutedEventArgs e) => OpenSettingsWindow();

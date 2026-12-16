@@ -3,23 +3,103 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              Height="218"
              FontFamily="{DynamicResource ActiveUiFont}">
-    <Grid>
+    <UserControl.Resources>
+        <LinearGradientBrush x:Key="WidgetDateBg" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF1F232E" Offset="0"/>
+            <GradientStop Color="#FF171A23" Offset="0.55"/>
+            <GradientStop Color="#FF12141B" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WidgetTimerBg" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF1A2522" Offset="0"/>
+            <GradientStop Color="#FF141C1B" Offset="0.55"/>
+            <GradientStop Color="#FF101616" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WidgetWeatherBg" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF192436" Offset="0"/>
+            <GradientStop Color="#FF141C2A" Offset="0.55"/>
+            <GradientStop Color="#FF10151F" Offset="1"/>
+        </LinearGradientBrush>
+        <LinearGradientBrush x:Key="WidgetStatsBg" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF1D202B" Offset="0"/>
+            <GradientStop Color="#FF161821" Offset="0.55"/>
+            <GradientStop Color="#FF11131A" Offset="1"/>
+        </LinearGradientBrush>
+
+        <Style x:Key="WidgetSizePillBtnStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="#9CA3AF"/>
+            <Setter Property="FontFamily" Value="{DynamicResource ActiveUiFont}"/>
+            <Setter Property="FontSize" Value="10"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="MinWidth" Value="20"/>
+            <Setter Property="Height" Value="18"/>
+            <Setter Property="Padding" Value="5,0"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Tag" Value="Active">
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource WhitePillBgBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextInverseBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background" Value="#2A303E"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="Tag" Value="Active"/>
+                                    <Condition Property="IsMouseOver" Value="True"/>
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="bd" Property="Background" Value="{StaticResource WhitePillHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{StaticResource TextInverseBrush}"/>
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid x:Name="WidgetsRootGrid" Margin="3,0">
         <Grid.RowDefinitions>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="8"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition x:Name="RowTopDef" Height="1.10*"/>
+            <RowDefinition x:Name="RowGapDef" Height="8"/>
+            <RowDefinition x:Name="RowBottomDef" Height="0.90*"/>
         </Grid.RowDefinitions>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*"/>
-            <ColumnDefinition Width="8"/>
-            <ColumnDefinition Width="*"/>
+            <ColumnDefinition x:Name="ColLeftDef" Width="1.22*"/>
+            <ColumnDefinition x:Name="ColGapDef" Width="8"/>
+            <ColumnDefinition x:Name="ColRightDef" Width="0.94*"/>
         </Grid.ColumnDefinitions>
 
+        <!-- Empty Fallback when all 4 widget tiles are disabled -->
+        <TextBlock x:Name="AllWidgetsHiddenText"
+                   Grid.RowSpan="3"
+                   Grid.ColumnSpan="3"
+                   Visibility="Collapsed"
+                   Text="All widgets are turned off in Settings"
+                   Foreground="{StaticResource TextMutedBrush}"
+                   FontFamily="{DynamicResource ActiveUiFont}"
+                   FontSize="{StaticResource FontSizeBase}"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"/>
+
         <!-- Top-Left: Calendar & Digital Clock Strip (WidgetTileKind.Date / Clock) -->
-        <Border Style="{StaticResource PanelCardBorderStyle}"
-                BorderBrush="#1EFFFFFF"
+        <Border x:Name="DateCard"
+                Grid.Row="0"
+                Grid.Column="0"
+                Background="{StaticResource WidgetDateBg}"
+                BorderBrush="#26FFFFFF"
                 BorderThickness="1"
-                Padding="12,9,12,8"
+                CornerRadius="{DynamicResource RadiusCard}"
+                Padding="12,9,18,8"
                 ClipToBounds="True">
             <Grid>
                 <Grid.RowDefinitions>
@@ -35,25 +115,25 @@
 
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock x:Name="CalDayNum"
-                                   Text="15"
+                                   Text="16"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    FontFamily="{DynamicResource ActiveUiFont}"
                                    FontWeight="Bold"
-                                   FontSize="{StaticResource FontSizeDisplay}"
+                                   FontSize="23"
                                    VerticalAlignment="Center"/>
                         <StackPanel Margin="7,0,0,0" VerticalAlignment="Center">
                             <TextBlock x:Name="CalDayName"
-                                       Text="TUE"
+                                       Text="WED"
                                        Foreground="{DynamicResource ActiveAccentBrush}"
                                        FontFamily="{DynamicResource ActiveUiFont}"
                                        FontWeight="Bold"
-                                       FontSize="{StaticResource FontSize2Xs}"/>
+                                       FontSize="10.5"/>
                             <TextBlock x:Name="CalMonthName"
                                        Text="DEC"
-                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Foreground="#CBD5E1"
                                        FontFamily="{DynamicResource ActiveUiFont}"
-                                       FontWeight="Medium"
-                                       FontSize="{StaticResource FontSize2Xs}"/>
+                                       FontWeight="SemiBold"
+                                       FontSize="10"/>
                         </StackPanel>
                     </StackPanel>
 
@@ -63,33 +143,33 @@
                                 VerticalAlignment="Center">
                         <Border x:Name="WidgetClockBadge"
                                 Visibility="Collapsed"
-                                Background="{DynamicResource TileSurfaceBrush}"
-                                BorderBrush="#1AFFFFFF"
+                                Background="#24000000"
+                                BorderBrush="#26FFFFFF"
                                 BorderThickness="1"
-                                CornerRadius="{DynamicResource RadiusPill}"
+                                CornerRadius="9"
                                 Padding="7,2.5"
                                 Margin="0,0,4,0"
                                 VerticalAlignment="Center">
                             <TextBlock x:Name="WidgetClockText"
-                                       Foreground="{StaticResource TextPrimaryBrush}"
-                                       FontFamily="{DynamicResource ActiveMonoFont}"
-                                       FontSize="{StaticResource FontSizeXs}"
+                                       Foreground="#F8FAFC"
+                                       FontFamily="{DynamicResource ActiveTimeFont}"
+                                       FontSize="11"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                         </Border>
 
-                        <Border Background="{DynamicResource PillBgBrush}"
-                                BorderBrush="#14FFFFFF"
+                        <Border Background="#26FFFFFF"
+                                BorderBrush="#1CFFFFFF"
                                 BorderThickness="1"
-                                CornerRadius="{DynamicResource RadiusPill}"
+                                CornerRadius="9"
                                 Padding="6,2.5"
                                 VerticalAlignment="Center">
                             <TextBlock x:Name="CalWeekLabel"
-                                       Text="Week 51"
-                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Text="W51"
+                                       Foreground="#E2E8F0"
                                        FontFamily="{DynamicResource ActiveUiFont}"
-                                       FontSize="{StaticResource FontSize2Xs}"
-                                       FontWeight="Medium"
+                                       FontSize="10"
+                                       FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                         </Border>
                     </StackPanel>
@@ -99,120 +179,154 @@
                              Grid.Row="1"
                              Rows="1"
                              Columns="7"
-                             Margin="0,7,4,0"
+                             Margin="0,6,0,0"
                              VerticalAlignment="Bottom"/>
             </Grid>
         </Border>
 
-        <!-- Top-Right: Focus Timer with Live Radial Progress Ring (WidgetTileKind.Timer) -->
-        <Border Grid.Column="2"
-                Style="{StaticResource PanelCardBorderStyle}"
-                BorderBrush="#1EFFFFFF"
+        <!-- Top-Right: Focus Timer + Size Switcher (S|M|L) -->
+        <Border x:Name="TimerCard"
+                Grid.Row="0"
+                Grid.Column="2"
+                Background="{StaticResource WidgetTimerBg}"
+                BorderBrush="#2C34D399"
                 BorderThickness="1"
-                Padding="12,9"
+                CornerRadius="{DynamicResource RadiusCard}"
+                Padding="15,8,11,8"
                 ClipToBounds="True">
             <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
 
-                <Grid Width="68" Height="68" VerticalAlignment="Center">
-                    <Ellipse Width="68"
-                             Height="68"
-                             Stroke="{StaticResource TrackInactiveBrush}"
-                             StrokeThickness="4.5"/>
-                    <Path x:Name="TimerProgressArc"
-                          Width="68"
-                          Height="68"
-                          Stroke="{DynamicResource ActiveAccentBrush}"
-                          StrokeThickness="4.5"
-                          StrokeStartLineCap="Round"
-                          StrokeEndLineCap="Round"/>
-                    <TextBlock x:Name="TimerText"
-                               Text="25:00"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               FontFamily="{DynamicResource ActiveMonoFont}"
-                               FontSize="{StaticResource FontSizeMd}"
-                               FontWeight="SemiBold"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"/>
-                </Grid>
+                <!-- Clean Top Action Bar: Title + [S|M|L] Size Ratio Pill -->
+                <Grid Margin="0,0,0,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock x:Name="FocusTitleText"
                                Text="Focus timer"
-                               Foreground="{StaticResource TextPrimaryBrush}"
+                               Foreground="#F8FAFC"
                                FontFamily="{DynamicResource ActiveUiFont}"
                                FontWeight="SemiBold"
-                               FontSize="13"
+                               FontSize="12.5"
+                               VerticalAlignment="Center"
                                TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="TimerSubText"
-                               Text="25 + 5 min"
-                               Foreground="{StaticResource TextSubtleBrush}"
-                               FontFamily="{DynamicResource ActiveUiFont}"
-                               FontSize="{StaticResource FontSizeXs}"
-                               Margin="0,1,0,8"/>
 
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="TimerMinusBtn"
-                                Style="{StaticResource PillBtnStyle}"
-                                Height="28"
-                                MinWidth="32"
-                                Padding="8,0"
-                                BorderBrush="#1AFFFFFF"
-                                BorderThickness="1"
-                                Click="TimerMinusBtn_Click"
-                                ToolTip="-5 min">
-                            <TextBlock Text="-5"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       FontFamily="{DynamicResource ActiveMonoFont}"
-                                       FontSize="{StaticResource FontSizeXs}"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center"/>
-                        </Button>
+                    <Border x:Name="WidgetHeaderToolbar" Grid.Column="1" Background="#38000000" BorderBrush="#22FFFFFF" BorderThickness="1" CornerRadius="7" Padding="2" Margin="6,0,0,0" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="SizeCompactBtn" Content="S" Style="{StaticResource WidgetSizePillBtnStyle}" Tag="Compact" Click="WidgetSizeBtn_Click" ToolTip="Compact"/>
+                            <Button x:Name="SizeBalancedBtn" Content="M" Style="{StaticResource WidgetSizePillBtnStyle}" Tag="Active" Click="WidgetSizeBtn_Click" ToolTip="Balanced"/>
+                            <Button x:Name="SizeLargeBtn" Content="L" Style="{StaticResource WidgetSizePillBtnStyle}" Tag="Large" Click="WidgetSizeBtn_Click" ToolTip="Large"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
 
-                        <Button x:Name="TimerToggleBtn"
-                                Width="30"
-                                Height="30"
-                                Margin="6,0,6,0"
-                                Style="{StaticResource CircleActionBtnStyle}"
-                                Click="TimerToggleBtn_Click">
-                            <Path x:Name="TimerToggleIcon"
-                                  Width="10"
-                                  Height="10"
-                                  Stretch="Uniform"
-                                  Fill="{StaticResource TextInverseBrush}"
-                                  Data="{StaticResource Lucide_Play}"/>
-                        </Button>
+                <!-- Timer Ring & Controls -->
+                <Grid Grid.Row="1" VerticalAlignment="Center">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-                        <Button x:Name="TimerPlusBtn"
-                                Style="{StaticResource PillBtnStyle}"
-                                Height="28"
-                                MinWidth="32"
-                                Padding="8,0"
-                                BorderBrush="#1AFFFFFF"
-                                BorderThickness="1"
-                                Click="TimerPlusBtn_Click"
-                                ToolTip="+5 min">
-                            <TextBlock Text="+5"
-                                       Foreground="{StaticResource TextSecondaryBrush}"
-                                       FontFamily="{DynamicResource ActiveMonoFont}"
-                                       FontSize="{StaticResource FontSizeXs}"
-                                       FontWeight="SemiBold"
-                                       VerticalAlignment="Center"/>
-                        </Button>
+                    <Grid x:Name="TimerRingHost" Width="64" Height="64" VerticalAlignment="Center">
+                        <Ellipse x:Name="TimerTrackEllipse"
+                                 Width="64"
+                                 Height="64"
+                                 Stroke="#2EFFFFFF"
+                                 StrokeThickness="4.5"/>
+                        <Path x:Name="TimerProgressArc"
+                              Width="64"
+                              Height="64"
+                              Stroke="{DynamicResource ActiveAccentBrush}"
+                              StrokeThickness="4.5"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"/>
+                        <TextBlock x:Name="TimerText"
+                                   Text="25:00"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   FontFamily="{DynamicResource ActiveTimeFont}"
+                                   FontSize="12.5"
+                                   FontWeight="Bold"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <StackPanel Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="TimerSubText"
+                                   Text="25 + 5 min"
+                                   Foreground="#94A3B8"
+                                   FontFamily="{DynamicResource ActiveMonoFont}"
+                                   FontSize="10.5"
+                                   FontWeight="Medium"
+                                   Margin="0,0,0,6"/>
+
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button x:Name="TimerMinusBtn"
+                                    Style="{StaticResource PillBtnStyle}"
+                                    Height="25"
+                                    MinWidth="26"
+                                    Padding="6,0"
+                                    Background="#28FFFFFF"
+                                    BorderBrush="#22FFFFFF"
+                                    BorderThickness="1"
+                                    Click="TimerMinusBtn_Click"
+                                    ToolTip="-5 min">
+                                <TextBlock Text="-5"
+                                           Foreground="#F1F5F9"
+                                           FontFamily="{DynamicResource ActiveMonoFont}"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                            </Button>
+
+                            <Button x:Name="TimerToggleBtn"
+                                    Width="26"
+                                    Height="26"
+                                    Margin="4,0,4,0"
+                                    Style="{StaticResource CircleActionBtnStyle}"
+                                    Click="TimerToggleBtn_Click">
+                                <Path x:Name="TimerToggleIcon"
+                                      Width="9.5"
+                                      Height="9.5"
+                                      Stretch="Uniform"
+                                      Fill="{StaticResource TextInverseBrush}"
+                                      Data="{StaticResource Lucide_Play}"/>
+                            </Button>
+
+                            <Button x:Name="TimerPlusBtn"
+                                    Style="{StaticResource PillBtnStyle}"
+                                    Height="25"
+                                    MinWidth="26"
+                                    Padding="6,0"
+                                    Background="#28FFFFFF"
+                                    BorderBrush="#22FFFFFF"
+                                    BorderThickness="1"
+                                    Click="TimerPlusBtn_Click"
+                                    ToolTip="+5 min">
+                                <TextBlock Text="+5"
+                                           Foreground="#F1F5F9"
+                                           FontFamily="{DynamicResource ActiveMonoFont}"
+                                           FontSize="10.5"
+                                           FontWeight="SemiBold"
+                                           VerticalAlignment="Center"/>
+                            </Button>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </Grid>
             </Grid>
         </Border>
 
         <!-- Bottom-Left: Weather + Countdown & Quick Note Card Overlay (WidgetTileKind.Weather / Countdown / Note) -->
-        <Grid Grid.Row="2">
-            <Border Style="{StaticResource PanelCardBorderStyle}"
-                    BorderBrush="#1EFFFFFF"
+        <Grid x:Name="WeatherCardHost" Grid.Row="2" Grid.Column="0">
+            <Border Background="{StaticResource WidgetWeatherBg}"
+                    BorderBrush="#2C38BDF8"
                     BorderThickness="1"
-                    Padding="13,9,13,9"
+                    CornerRadius="{DynamicResource RadiusCard}"
+                    Padding="12,8,18,8"
                     ClipToBounds="True">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -221,33 +335,33 @@
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Top Row: Countdown or Note Preview Pill + Note Trigger (with inner corner bell clearance) -->
+                    <!-- Top Row: Countdown or Note Preview Pill + Note Trigger -->
                     <Grid>
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,42,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,28,0">
                             <Border x:Name="WidgetCountdownBadge"
                                     Visibility="Collapsed"
-                                    Background="{DynamicResource PillBgBrush}"
-                                    BorderBrush="#18FFFFFF"
+                                    Background="#2C000000"
+                                    BorderBrush="#24FFFFFF"
                                     BorderThickness="1"
-                                    CornerRadius="{DynamicResource RadiusPill}"
+                                    CornerRadius="9"
                                     Padding="7,2"
-                                    MaxWidth="160">
+                                    MaxWidth="175">
                                 <TextBlock x:Name="WidgetCountdownText"
                                            Foreground="{DynamicResource ActiveAccentBrush}"
                                            FontFamily="{DynamicResource ActiveUiFont}"
-                                           FontSize="{StaticResource FontSize2Xs}"
+                                           FontSize="10"
                                            FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis"/>
                             </Border>
 
                             <Border x:Name="NotePreviewPill"
                                     Visibility="Collapsed"
-                                    Background="{DynamicResource TileSurfaceBrush}"
-                                    BorderBrush="#1AFFFFFF"
+                                    Background="#2C000000"
+                                    BorderBrush="#24FFFFFF"
                                     BorderThickness="1"
-                                    CornerRadius="{DynamicResource RadiusPill}"
+                                    CornerRadius="9"
                                     Padding="7,2"
-                                    MaxWidth="160"
+                                    MaxWidth="175"
                                     Cursor="Hand"
                                     MouseLeftButtonUp="NotePreviewPill_Click">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -257,9 +371,9 @@
                                              Margin="0,0,5,0"
                                              VerticalAlignment="Center"/>
                                     <TextBlock x:Name="NotePreviewText"
-                                               Foreground="{StaticResource TextMutedBrush}"
+                                               Foreground="#CBD5E1"
                                                FontFamily="{DynamicResource ActiveUiFont}"
-                                               FontSize="{StaticResource FontSize2Xs}"
+                                               FontSize="10"
                                                TextTrimming="CharacterEllipsis"
                                                VerticalAlignment="Center"/>
                                 </StackPanel>
@@ -268,19 +382,18 @@
 
                         <Button x:Name="NoteToggleBtn"
                                 Style="{StaticResource IconTabBtnStyle}"
-                                Background="{DynamicResource TileSurfaceBrush}"
-                                Width="24"
-                                Height="22"
+                                Background="#34000000"
+                                Width="23"
+                                Height="21"
                                 HorizontalAlignment="Right"
-                                Margin="0,0,16,0"
                                 Click="NoteToggleBtn_Click"
                                 ToolTip="Note">
-                            <Grid Width="16" Height="16">
+                            <Grid Width="15" Height="15">
                                 <Path x:Name="NoteToggleIcon"
                                       Width="11"
                                       Height="11"
                                       Stretch="Uniform"
-                                      Stroke="{StaticResource TextMutedBrush}"
+                                      Stroke="#CBD5E1"
                                       StrokeThickness="1.8"
                                       HorizontalAlignment="Center"
                                       VerticalAlignment="Center"
@@ -303,13 +416,13 @@
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    FontFamily="{DynamicResource ActiveUiFont}"
                                    FontWeight="Bold"
-                                   FontSize="{StaticResource FontSizeTemp}"
+                                   FontSize="26"
                                    VerticalAlignment="Center"/>
                         <Border Width="34"
                                 Height="34"
                                 CornerRadius="11"
-                                Background="{DynamicResource TileSurfaceBrush}"
-                                BorderBrush="#1AFFFFFF"
+                                Background="#34000000"
+                                BorderBrush="#2838BDF8"
                                 BorderThickness="1"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center">
@@ -317,8 +430,8 @@
                                   Width="18"
                                   Height="18"
                                   Stretch="Uniform"
-                                  Stroke="{StaticResource TextSecondaryBrush}"
-                                  StrokeThickness="1.7"
+                                  Stroke="#7DD3FC"
+                                  StrokeThickness="1.8"
                                   HorizontalAlignment="Center"
                                   VerticalAlignment="Center"
                                   Data="{StaticResource Lucide_CloudMoon}"/>
@@ -329,18 +442,19 @@
                     <Grid Grid.Row="2">
                         <TextBlock x:Name="WeatherCondText"
                                    Text="Clear"
-                                   Foreground="{StaticResource TextMutedBrush}"
+                                   Foreground="#E2E8F0"
                                    FontFamily="{DynamicResource ActiveUiFont}"
-                                   FontWeight="Medium"
-                                   FontSize="{StaticResource FontSizeBase}"
+                                   FontWeight="SemiBold"
+                                   FontSize="12"
                                    VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis"
-                                   Margin="0,0,84,0"/>
+                                   Margin="0,0,88,0"/>
                         <TextBlock x:Name="WeatherHiLoText"
                                    Text="H 24°  L 15°"
-                                   Foreground="{StaticResource TextSubtleBrush}"
+                                   Foreground="#94A3B8"
                                    FontFamily="{DynamicResource ActiveMonoFont}"
-                                   FontSize="{StaticResource FontSizeXs}"
+                                   FontSize="10.5"
+                                   FontWeight="Medium"
                                    HorizontalAlignment="Right"
                                    VerticalAlignment="Center"/>
                     </Grid>
@@ -352,9 +466,9 @@
                     Visibility="Collapsed"
                     Background="{DynamicResource CardSurfaceBrush}"
                     CornerRadius="{DynamicResource RadiusCard}"
-                    BorderBrush="#2CFFFFFF"
+                    BorderBrush="#34FFFFFF"
                     BorderThickness="1"
-                    Padding="11,8,13,8"
+                    Padding="11,8,12,8"
                     ClipToBounds="True">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -362,7 +476,7 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <Grid Margin="0,0,16,5">
+                    <Grid Margin="0,0,0,5">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <Path Width="11"
                                   Height="11"
@@ -376,7 +490,7 @@
                                        Text="Note"
                                        Foreground="{StaticResource TextPrimaryBrush}"
                                        FontFamily="{DynamicResource ActiveUiFont}"
-                                       FontSize="{StaticResource FontSizeXs}"
+                                       FontSize="11"
                                        FontWeight="SemiBold"
                                        VerticalAlignment="Center"/>
                         </StackPanel>
@@ -386,7 +500,7 @@
                                     Style="{StaticResource PillBtnStyle}"
                                     Content="Cancel"
                                     Padding="8,2"
-                                    FontSize="{StaticResource FontSize2Xs}"
+                                    FontSize="10"
                                     BorderBrush="#1AFFFFFF"
                                     BorderThickness="1"
                                     Margin="0,0,4,0"
@@ -395,7 +509,7 @@
                                     Style="{StaticResource WhitePillBtnStyle}"
                                     Content="Done"
                                     Padding="9,2"
-                                    FontSize="{StaticResource FontSize2Xs}"
+                                    FontSize="10"
                                     Click="QuickNoteSaveBtn_Click"/>
                         </StackPanel>
                     </Grid>
@@ -409,7 +523,7 @@
                              Foreground="{StaticResource TextPrimaryBrush}"
                              CaretBrush="{DynamicResource ActiveAccentBrush}"
                              FontFamily="{DynamicResource ActiveUiFont}"
-                             FontSize="{StaticResource FontSizeSm}"
+                             FontSize="11.5"
                              AcceptsReturn="True"
                              TextWrapping="Wrap"
                              VerticalScrollBarVisibility="Auto"
@@ -419,12 +533,14 @@
         </Grid>
 
         <!-- Bottom-Right: Live CPU / GPU / RAM Sparklines & Network Telemetry (WidgetTileKind.Stats) -->
-        <Border Grid.Row="2"
+        <Border x:Name="StatsCard"
+                Grid.Row="2"
                 Grid.Column="2"
-                Style="{StaticResource PanelCardBorderStyle}"
-                BorderBrush="#1EFFFFFF"
+                Background="{StaticResource WidgetStatsBg}"
+                BorderBrush="#26FFFFFF"
                 BorderThickness="1"
-                Padding="15,8,12,8"
+                CornerRadius="{DynamicResource RadiusCard}"
+                Padding="16,8,11,7"
                 ClipToBounds="True">
             <Grid>
                 <Grid.RowDefinitions>
@@ -436,126 +552,134 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="38"/>
+                    <ColumnDefinition Width="36"/>
                 </Grid.ColumnDefinitions>
 
                 <!-- CPU -->
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
-                    <Ellipse Width="6" Height="6" Fill="{DynamicResource ActiveAccentBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="CPU" Foreground="{StaticResource TextMutedBrush}" FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeXs}" VerticalAlignment="Center"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,5,0">
+                    <Ellipse Width="6" Height="6" Fill="#4ADE80" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatCpuLabel" Text="CPU" Foreground="#CBD5E1" FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="10.5" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Polyline x:Name="CpuSparkline"
                           Grid.Column="1"
-                          Stroke="{DynamicResource ActiveAccentBrush}"
-                          StrokeThickness="1.7"
+                          Stroke="#4ADE80"
+                          StrokeThickness="1.85"
                           StrokeLineJoin="Round"
                           StrokeStartLineCap="Round"
                           StrokeEndLineCap="Round"
                           Margin="2,0,4,0"
                           VerticalAlignment="Center"
-                          Height="15"/>
+                          Height="14"/>
                 <TextBlock x:Name="WidgetCpuText"
                            Grid.Column="2"
                            Text="0%"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="#F8FAFC"
                            FontFamily="{DynamicResource ActiveMonoFont}"
-                           FontWeight="SemiBold"
-                           FontSize="{StaticResource FontSizeXs}"
+                           FontWeight="Bold"
+                           FontSize="11"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center"/>
 
                 <!-- GPU -->
-                <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
-                    <Ellipse Width="6" Height="6" Fill="{StaticResource GpuLineBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="GPU" Foreground="{StaticResource TextMutedBrush}" FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeXs}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,5,0">
+                    <Ellipse Width="6" Height="6" Fill="#C084FC" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatGpuLabel" Text="GPU" Foreground="#CBD5E1" FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="10.5" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Polyline x:Name="GpuSparkline"
                           Grid.Row="1"
                           Grid.Column="1"
-                          Stroke="{StaticResource GpuLineBrush}"
-                          StrokeThickness="1.7"
+                          Stroke="#C084FC"
+                          StrokeThickness="1.85"
                           StrokeLineJoin="Round"
                           StrokeStartLineCap="Round"
                           StrokeEndLineCap="Round"
                           Margin="2,0,4,0"
                           VerticalAlignment="Center"
-                          Height="15"/>
+                          Height="14"/>
                 <TextBlock x:Name="WidgetGpuText"
                            Grid.Row="1"
                            Grid.Column="2"
                            Text="0%"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="#F8FAFC"
                            FontFamily="{DynamicResource ActiveMonoFont}"
-                           FontWeight="SemiBold"
-                           FontSize="{StaticResource FontSizeXs}"
+                           FontWeight="Bold"
+                           FontSize="11"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center"/>
 
                 <!-- RAM -->
-                <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
-                    <Ellipse Width="6" Height="6" Fill="{StaticResource RamLineBrush}" Margin="0,0,5,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="RAM" Foreground="{StaticResource TextMutedBrush}" FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="{StaticResource FontSizeXs}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,5,0">
+                    <Ellipse Width="6" Height="6" Fill="#FBBF24" Margin="0,0,5,0" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="StatRamLabel" Text="RAM" Foreground="#CBD5E1" FontFamily="{DynamicResource ActiveUiFont}" FontWeight="SemiBold" FontSize="10.5" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Polyline x:Name="RamSparkline"
                           Grid.Row="2"
                           Grid.Column="1"
-                          Stroke="{StaticResource RamLineBrush}"
-                          StrokeThickness="1.7"
+                          Stroke="#FBBF24"
+                          StrokeThickness="1.85"
                           StrokeLineJoin="Round"
                           StrokeStartLineCap="Round"
                           StrokeEndLineCap="Round"
                           Margin="2,0,4,0"
                           VerticalAlignment="Center"
-                          Height="15"/>
+                          Height="14"/>
                 <TextBlock x:Name="WidgetRamText"
                            Grid.Row="2"
                            Grid.Column="2"
                            Text="0%"
-                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Foreground="#F8FAFC"
                            FontFamily="{DynamicResource ActiveMonoFont}"
-                           FontWeight="SemiBold"
-                           FontSize="{StaticResource FontSizeXs}"
+                           FontWeight="Bold"
+                           FontSize="11"
                            HorizontalAlignment="Right"
                            VerticalAlignment="Center"/>
 
                 <!-- Network Throughput Pill -->
                 <Border Grid.Row="3"
                         Grid.ColumnSpan="3"
-                        Background="{DynamicResource TileSurfaceBrush}"
-                        BorderBrush="#14FFFFFF"
+                        Background="#32000000"
+                        BorderBrush="#20FFFFFF"
                         BorderThickness="1"
-                        CornerRadius="{DynamicResource RadiusPill}"
+                        CornerRadius="9"
                         Padding="8,2.5"
                         Margin="0,3,0,0">
-                    <TextBlock x:Name="WidgetNetText"
-                               Text="D 0 B/s    U 0 B/s"
-                               Foreground="{StaticResource TextMutedBrush}"
-                               FontFamily="{DynamicResource ActiveMonoFont}"
-                               FontSize="{StaticResource FontSize2Xs}"
-                               TextTrimming="CharacterEllipsis"/>
+                    <Grid Margin="0" VerticalAlignment="Center">
+                        <Ellipse Width="5" Height="5" Fill="#38BDF8" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="WidgetNetText"
+                                   Text="D 0 B/s  U 0 B/s"
+                                   Margin="10,0,0,0"
+                                   Foreground="#CBD5E1"
+                                   FontFamily="{DynamicResource ActiveMonoFont}"
+                                   FontSize="9.5"
+                                   FontWeight="Medium"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </Grid>
                 </Border>
             </Grid>
         </Border>
 
-        <!-- Floating Center Notifications Bell -->
+        <!-- Elevated Center Notification Bell Button (sized prominently at grid center without obscuring card text) -->
         <Button x:Name="CenterBellBtn"
                 Grid.RowSpan="3"
                 Grid.ColumnSpan="3"
-                Width="38"
-                Height="38"
+                Width="44"
+                Height="44"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
                 Style="{StaticResource CircleActionBtnStyle}"
-                Background="{DynamicResource TileHoverBrush}"
-                BorderBrush="#2CFFFFFF"
+                Background="#EE1B1F2A"
+                BorderBrush="#42FFFFFF"
                 BorderThickness="1.5"
                 Click="CenterBellBtn_Click"
                 ToolTip="Notifications">
-            <Path Width="15"
-                  Height="15"
+            <Button.Effect>
+                <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="2" Opacity="0.65"/>
+            </Button.Effect>
+            <Path Width="17"
+                  Height="17"
                   Stretch="Uniform"
-                  Stroke="{StaticResource TextSecondaryBrush}"
-                  StrokeThickness="1.8"
+                  Stroke="#F1F5F9"
+                  StrokeThickness="1.85"
                   Data="{StaticResource Lucide_Bell}"/>
         </Button>
     </Grid>

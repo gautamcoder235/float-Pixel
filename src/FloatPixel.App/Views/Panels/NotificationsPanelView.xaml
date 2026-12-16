@@ -9,7 +9,7 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <Grid x:Name="HeaderRow" Visibility="Collapsed" Margin="2,0,2,8">
+        <Grid x:Name="HeaderRow" Visibility="Collapsed" Margin="6,0,6,8">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBlock x:Name="HeaderTitle"
                            Text="Notifications"
@@ -103,7 +103,7 @@
                       Grid.Row="1"
                       Visibility="Collapsed"
                       Style="{StaticResource HiddenScrollViewer}">
-            <StackPanel x:Name="NotificationsListPanel" Margin="8,6,8,4" ClipToBounds="False"/>
+            <StackPanel x:Name="NotificationsListPanel" Margin="10,6,10,4" ClipToBounds="False"/>
         </ScrollViewer>
     </Grid>
 </UserControl>

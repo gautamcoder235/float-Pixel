@@ -92,17 +92,32 @@ public partial class SettingsPanelView : UserControl
 
         _suppress = true;
         QuickSettingsHeader.Text = _loc.T("Settings");
-        FullSettingsBtn.Content = _loc.T("Settings…");
+        FullSettingsBtn.Content = _loc.T("All settings");
         ShapeLabel.Text = _loc.T("Shape");
         SurfaceLabel.Text = _loc.T("Surface");
         AccentLabel.Text = _loc.T("Accent");
         ReduceMotionLabel.Text = _loc.T("Reduce motion");
-        TimeFormatLabel.Text = _loc.T("Time format");
-        SlimLabel.Text = _loc.T("Slim strip under maximized windows").Split('.')[0];
+        TimeFormatLabel.Text = _loc.T("Time");
+        AmPmLabel.Text = _loc.T("AM / PM · Sec");
+        DateLabel.Text = _loc.T("Date");
+        SlimLabel.Text = _loc.T("Slim strip");
+        SlimCardRow.ToolTip = _loc.T("Slim strip under maximized windows");
 
-        BuildSegPills(ShapePills, ["Island", "Notch"], _settings.Shape, v => { _settings.Shape = v; Notify(); });
-        BuildSegPills(SurfacePills, ["black", "glass", "graphite"], _settings.Surface, v => { _settings.Surface = v; Notify(); });
-        BuildSegPills(TimeFormatPills, ["system", "12h", "24h"], _settings.TimeFormat, v => { _settings.TimeFormat = v; Notify(); });
+        BuildSegPills(
+            ShapePills,
+            [("Island", _loc.T("Island")), ("Notch", _loc.T("Notch"))],
+            _settings.Shape,
+            v => { _settings.Shape = v; Notify(); });
+        BuildSegPills(
+            SurfacePills,
+            [("black", _loc.T("Black")), ("glass", _loc.T("Glass")), ("graphite", _loc.T("Graphite"))],
+            _settings.Surface,
+            v => { _settings.Surface = v; Notify(); });
+        BuildSegPills(
+            TimeFormatPills,
+            [("system", _loc.T("System")), ("12h", "12h"), ("24h", "24h")],
+            _settings.TimeFormat,
+            v => { _settings.TimeFormat = v; Notify(); });
 
         AccentDots.Children.Clear();
         var whiteBrush = (Brush)System.Windows.Application.Current.FindResource("TextPrimaryBrush");
@@ -111,19 +126,19 @@ public partial class SettingsPanelView : UserControl
             bool selected = string.Equals(_settings.Accent, name, StringComparison.OrdinalIgnoreCase);
             var dotBtn = new System.Windows.Controls.Button
             {
-                Width = 16,
-                Height = 16,
-                Margin = new Thickness(3, 0, 0, 0),
+                Width = 17,
+                Height = 17,
+                Margin = new Thickness(Accents[0].Name == name ? 0 : 4, 0, 0, 0),
                 Padding = new Thickness(0),
                 Background = (Brush)System.Windows.Application.Current.FindResource(brushKey),
                 BorderBrush = selected ? whiteBrush : Brushes.Transparent,
                 BorderThickness = new Thickness(selected ? 2 : 0),
                 Cursor = System.Windows.Input.Cursors.Hand,
-                ToolTip = name
+                ToolTip = char.ToUpperInvariant(name[0]) + name[1..]
             };
             dotBtn.Resources.Add(typeof(Border), new Style(typeof(Border))
             {
-                Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(8)) }
+                Setters = { new Setter(Border.CornerRadiusProperty, new CornerRadius(8.5)) }
             });
             string captured = name;
             dotBtn.Click += (_, _) => { _settings.Accent = captured; Notify(); };
@@ -133,28 +148,29 @@ public partial class SettingsPanelView : UserControl
         StyleActivePill(AmPmPillBtn, _settings.ShowAmPm);
         StyleActivePill(SecondsPillBtn, _settings.ShowSeconds);
         DateFormatCycleBtn.Content = _settings.DateFormat;
+        DateFormatCycleBtn.Tag = "Active";
         CompactDateToggle.IsChecked = _settings.CompactShowDate;
         ReduceMotionToggle.IsChecked = _settings.ReduceMotion ?? false;
         SlimToggle.IsChecked = _settings.SlimWhenCovered;
         _suppress = false;
     }
 
-    private void BuildSegPills(StackPanel host, string[] options, string? current, Action<string> onPick)
+    private void BuildSegPills(StackPanel host, (string Value, string Label)[] options, string? current, Action<string> onPick)
     {
         host.Children.Clear();
-        foreach (var opt in options)
+        var pillStyle = (Style)FindResource("SettingsSegPillStyle");
+        for (int i = 0; i < options.Length; i++)
         {
-            bool active = string.Equals(opt, current, StringComparison.OrdinalIgnoreCase);
+            var (val, label) = options[i];
+            bool active = string.Equals(val, current, StringComparison.OrdinalIgnoreCase);
             var b = new System.Windows.Controls.Button
             {
-                Content = opt,
-                Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
-                Padding = new Thickness(7, 3, 7, 3),
-                Margin = new Thickness(3, 0, 0, 0),
-                FontSize = 11
+                Content = label,
+                Style = pillStyle,
+                Tag = active ? "Active" : null,
+                Margin = new Thickness(i == 0 ? 0 : 2, 0, 0, 0)
             };
-            StyleActivePill(b, active);
-            string captured = opt;
+            string captured = val;
             b.Click += (_, _) => onPick(captured);
             host.Children.Add(b);
         }
@@ -162,8 +178,7 @@ public partial class SettingsPanelView : UserControl
 
     private static void StyleActivePill(System.Windows.Controls.Button btn, bool active)
     {
-        btn.Background = (Brush)System.Windows.Application.Current.FindResource(active ? "WhitePillBgBrush" : "PillBgBrush");
-        btn.Foreground = (Brush)System.Windows.Application.Current.FindResource(active ? "TextInverseBrush" : "TextMutedBrush");
+        btn.Tag = active ? "Active" : null;
     }
 
     private void Notify()

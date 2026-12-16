@@ -292,7 +292,7 @@ public class CoreTests
     [Fact]
     public void NotificationService_AddNoticeWithAppMetadata_PreservesIconAndAumid()
     {
-        var svc = new NotificationService();
+        var svc = new NotificationService(statePath: null);
         byte[] iconBytes = [0x89, 0x50, 0x4E, 0x47];
         svc.AddNotice("Spotify", "Now Playing", "Track Title", maxCount: 20, appAumid: "SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", appIconBytes: iconBytes);
         Assert.Single(svc.Items);
@@ -301,7 +301,25 @@ public class CoreTests
     }
 
     [Fact]
-    public void ShortcutVisualHelper_KnownAndCustomSites_ProduceBrightOpaqueGradientsWithIcons()
+    public void NotificationService_SuppressesRepeatedIdenticalToastsAndOldStartupBacklog()
+    {
+        var svc = new NotificationService(statePath: null);
+        var now = new DateTimeOffset(2026, 12, 16, 18, 0, 0, TimeSpan.Zero);
+
+        // Old Action Center toast on first poll is marked silent history (no popup)
+        Assert.True(svc.TryAcceptOsToast(10, "NVIDIA App", "New Reward Available", "", now.AddHours(-2), now, out bool oldHistory));
+        Assert.True(oldHistory);
+
+        // NVIDIA App re-emitting the exact same toast with a new ID 10 minutes later is suppressed
+        Assert.False(svc.TryAcceptOsToast(11, "NVIDIA App", "New Reward Available", "", now.AddMinutes(10), now.AddMinutes(10), out _));
+
+        // Different toast content fires normally
+        Assert.True(svc.TryAcceptOsToast(12, "Claude", "Finished", "Done", now.AddMinutes(11), now.AddMinutes(11), out bool newHist));
+        Assert.False(newHist);
+    }
+
+    [Fact]
+    public void ShortcutVisualHelper_KnownAndCustomSites_ProduceSoftOpaqueGradientsWithIcons()
     {
         var ytMusic = FloatPixel.Helpers.ShortcutVisualHelper.ResolveBrandStyle("YT Music", "https://music.youtube.com");
         var youtube = FloatPixel.Helpers.ShortcutVisualHelper.ResolveBrandStyle("YouTube", "https://www.youtube.com");
@@ -311,10 +329,14 @@ public class CoreTests
         Assert.NotNull(ytMusic.IconGeometry);
         Assert.NotNull(youtube.IconGeometry);
         Assert.NotNull(spotify.IconGeometry);
-        Assert.True(ytMusic.Start.R > 220);
-        Assert.True(spotify.Start.G > 210);
+        Assert.Equal(255, ytMusic.Start.A);
+        Assert.InRange(ytMusic.Start.R, 70, 120);
+        Assert.True(ytMusic.Start.R > ytMusic.Start.G);
+        Assert.InRange(spotify.Start.G, 65, 115);
+        Assert.True(spotify.Start.G > spotify.Start.R);
         Assert.Equal(255, custom.Start.A);
-        Assert.True(Math.Max(custom.Start.R, Math.Max(custom.Start.G, custom.Start.B)) > 180);
+        Assert.InRange(Math.Max(custom.Start.R, Math.Max(custom.Start.G, custom.Start.B)), 65, 125);
+        Assert.True(ytMusic.Glow.R > 190);
     }
 
     [Fact]
@@ -346,5 +368,31 @@ public class CoreTests
         // Unlisted custom agent is rejected when allow-list is non-empty
         Assert.False(svc.IngestWebhookPayload("custom", "rogue-bot", "{}", ["my-bot"]));
         Assert.True(svc.IngestWebhookPayload("custom", "my-bot", "{\"event\":\"PreToolUse\",\"tool\":\"Bash\",\"detail\":\"dotnet test\"}", ["my-bot"]));
+    }
+
+    [Fact]
+    public void NotchSettings_DateFormatWidgetSizeAndTimeFont_RoundTripAndFormat()
+    {
+        Assert.Contains("dd MM yy", ClockFormatter.DateFormatOptions);
+        Assert.Contains("mono", ClockFormatter.TimeFontOptions);
+        Assert.Contains("pixel", ClockFormatter.TimeFontOptions);
+
+        var settings = new NotchSettings
+        {
+            DateFormat = "dd MM yy",
+            CompactShowDate = true,
+            ShowCompactClock = true,
+            WidgetSize = "Large",
+            TimeFont = "inter"
+        };
+
+        var json = JsonSerializer.Serialize(settings);
+        var loaded = JsonSerializer.Deserialize<NotchSettings>(json)!;
+        Assert.Equal("dd MM yy", loaded.DateFormat);
+        Assert.Equal("Large", loaded.WidgetSize);
+        Assert.Equal("inter", loaded.TimeFont);
+
+        var sampleDate = new DateTime(2026, 12, 16, 23, 35, 0);
+        Assert.Equal("16 12 26", ClockFormatter.FormatDate(sampleDate, loaded, System.Globalization.CultureInfo.InvariantCulture));
     }
 }

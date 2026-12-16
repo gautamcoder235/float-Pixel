@@ -9,7 +9,7 @@
         </Grid.RowDefinitions>
 
         <ScrollViewer Style="{StaticResource HiddenScrollViewer}">
-            <WrapPanel x:Name="WebPinsPanel" Margin="8,8,2,4" ClipToBounds="False"/>
+            <WrapPanel x:Name="WebPinsPanel" Margin="10,8,10,4" ClipToBounds="False"/>
         </ScrollViewer>
 
         <Border x:Name="AddPinBar"

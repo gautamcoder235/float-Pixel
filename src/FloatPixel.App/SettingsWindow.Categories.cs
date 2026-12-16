@@ -56,6 +56,7 @@ public partial class SettingsWindow
         AddDayClockColorWheelRow();
 
         AddSectionHeader(_loc.T("Widgets").ToUpperInvariant());
+        AddSegmentedRow(_loc.T("Widget size"), _loc.T("Relative size and proportion ratio of widget cards."), ["Compact", "Balanced", "Large"], _settings.WidgetSize, v => { _settings.WidgetSize = v; SaveAndNotify(); });
         AddToggleRow(_loc.T("Date"), _loc.T("Show the 7-day calendar strip."), _settings.ShowDateWidget, v => { _settings.ShowDateWidget = v; SaveAndNotify(); });
         AddToggleRow(_loc.T("Focus timer"), _loc.T("A Pomodoro timer you start on the island"), _settings.ShowTimerWidget, v => { _settings.ShowTimerWidget = v; SaveAndNotify(); });
         AddToggleRow(_loc.T("Weather"), _loc.T("Live local weather via Open-Meteo."), _settings.ShowWeatherWidget, v => { _settings.ShowWeatherWidget = v; SaveAndNotify(); });
