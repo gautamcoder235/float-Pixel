@@ -103,7 +103,7 @@
                       Grid.Row="1"
                       Visibility="Collapsed"
                       Style="{StaticResource HiddenScrollViewer}">
-            <StackPanel x:Name="NotificationsListPanel"/>
+            <StackPanel x:Name="NotificationsListPanel" Margin="8,6,8,4" ClipToBounds="False"/>
         </ScrollViewer>
     </Grid>
 </UserControl>

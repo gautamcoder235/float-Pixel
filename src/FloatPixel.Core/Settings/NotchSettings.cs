@@ -82,6 +82,7 @@ public sealed class NotchSettings
     public bool NetworkInBits { get; set; } = false;
     public bool AgentsEnabled { get; set; } = true;
     public bool AgentsNotifyDone { get; set; } = true;
+    public List<string> CustomAgents { get; set; } = new();
 
     public bool GamerOverlay { get; set; } = false;
     public bool OverlayFps { get; set; } = true;

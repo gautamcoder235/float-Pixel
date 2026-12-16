@@ -42,12 +42,10 @@ public partial class WebPanelView : UserControl
                     offsetY: 9.0,
                     startScale: 0.96);
             }
-            SmoothReveal.Reveal(WebHintText, delayMs: 55, durationMs: 200, offsetY: 6.0, startScale: 1.0);
         }
         else
         {
             SmoothReveal.SnapChildren(WebPinsPanel);
-            SmoothReveal.SnapVisible(WebHintText);
             if (!_isAddPinOpen && AddPinBar.Visibility == Visibility.Visible)
             {
                 SmoothReveal.SnapVisible(AddPinBar);
@@ -62,7 +60,6 @@ public partial class WebPanelView : UserControl
         _loc = loc;
         _onSave = onSave;
 
-        WebHintText.Text = loc.T("Add a site: any page, signed in, one click away.");
         AddPinConfirmBtn.Content = loc.T("Add");
         AddPinCancelBtn.Content = loc.T("Cancel");
 
@@ -82,22 +79,162 @@ public partial class WebPanelView : UserControl
 
         foreach (var pin in settings.WebPins.ToList())
         {
-            var card = new System.Windows.Controls.Button
+            var palette = ShortcutVisualHelper.ResolveBrandStyle(pin.Name, pin.Url, pin.AccentHex);
+
+            var cardHost = new Grid
             {
-                Width = 158,
+                Width = 156,
                 Height = 62,
-                Margin = new Thickness(0, 0, 10, 10),
-                Style = (Style)System.Windows.Application.Current.FindResource("TileBtnStyle"),
-                Background = TryBrush(pin.AccentHex, (Brush)System.Windows.Application.Current.FindResource("ClipboardHeaderTextBrush")),
-                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Left,
-                ToolTip = $"{pin.Url} (Right-click to remove)"
+                Margin = new Thickness(0, 0, 12, 12),
+                ClipToBounds = false
             };
 
-            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(new TextBlock { Text = pin.Name, Foreground = whiteBrush, FontWeight = FontWeights.SemiBold, FontSize = 13, TextTrimming = TextTrimming.CharacterEllipsis });
-            sp.Children.Add(new TextBlock { Text = pin.Url.Replace("https://", string.Empty), Foreground = mutedBrush, FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis });
-            card.Content = sp;
-            card.Click += (_, _) =>
+            var glowHalo = new Border
+            {
+                Margin = new Thickness(-8),
+                CornerRadius = new CornerRadius(20),
+                Background = ShortcutVisualHelper.CreateHoverGlowBrush(palette.Glow),
+                Opacity = 0.0,
+                IsHitTestVisible = false
+            };
+            cardHost.Children.Add(glowHalo);
+
+            var cardScale = new ScaleTransform(1.0, 1.0);
+            var cardBorder = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x46, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1),
+                ClipToBounds = true,
+                Cursor = System.Windows.Input.Cursors.Hand,
+                RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+                RenderTransform = cardScale
+            };
+
+            var cardInnerGrid = new Grid();
+            var sheen = new Border
+            {
+                IsHitTestVisible = false,
+                Opacity = 0.0,
+                Background = new LinearGradientBrush(
+                    Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF),
+                    Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
+                    new System.Windows.Point(0, 0),
+                    new System.Windows.Point(0.9, 0.8))
+            };
+            cardInnerGrid.Children.Add(sheen);
+
+            var contentRow = new Grid { Margin = new Thickness(10, 8, 10, 8), VerticalAlignment = VerticalAlignment.Center };
+            contentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            contentRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            var iconTile = new Border
+            {
+                Width = 34,
+                Height = 34,
+                CornerRadius = new CornerRadius(9),
+                Background = new SolidColorBrush(Color.FromArgb(0x30, 0x00, 0x00, 0x00)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x42, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(1),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 10, 0),
+                ClipToBounds = true
+            };
+
+            var iconStack = new Grid();
+            FrameworkElement fallbackVisual = palette.IconGeometry is not null
+                ? new System.Windows.Shapes.Path
+                {
+                    Width = 17,
+                    Height = 17,
+                    Stretch = Stretch.Uniform,
+                    Fill = palette.IconGeometry == ShortcutVisualHelper.ResolveBrandStyle("spotify", "spotify.com").IconGeometry
+                        ? System.Windows.Media.Brushes.Transparent
+                        : whiteBrush,
+                    Stroke = whiteBrush,
+                    StrokeThickness = 1.6,
+                    StrokeLineJoin = PenLineJoin.Round,
+                    StrokeStartLineCap = PenLineCap.Round,
+                    StrokeEndLineCap = PenLineCap.Round,
+                    Data = palette.IconGeometry,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                }
+                : new TextBlock
+                {
+                    Text = palette.Monogram,
+                    Foreground = whiteBrush,
+                    FontWeight = FontWeights.Bold,
+                    FontSize = 13,
+                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+            iconStack.Children.Add(fallbackVisual);
+
+            var faviconImg = new System.Windows.Controls.Image
+            {
+                Width = 22,
+                Height = 22,
+                Stretch = Stretch.Uniform,
+                Visibility = Visibility.Collapsed,
+                HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            RenderOptions.SetBitmapScalingMode(faviconImg, BitmapScalingMode.HighQuality);
+            iconStack.Children.Add(faviconImg);
+            iconTile.Child = iconStack;
+            Grid.SetColumn(iconTile, 0);
+            contentRow.Children.Add(iconTile);
+
+            bool hasCustomAccent = !string.Equals(pin.AccentHex, "#1E1E26", StringComparison.OrdinalIgnoreCase) &&
+                                   !string.IsNullOrWhiteSpace(pin.AccentHex);
+            ShortcutVisualHelper.LoadWebFaviconAsync(
+                pin.Url,
+                faviconImg,
+                fallbackVisual,
+                hasCustomAccent ? null : sampled =>
+                {
+                    var boosted = ShortcutVisualHelper.PaletteFromBrightColor(sampled, palette.Monogram);
+                    cardBorder.Background = ShortcutVisualHelper.CreateOpaqueGradient(boosted.Start, boosted.Mid, boosted.End);
+                    glowHalo.Background = ShortcutVisualHelper.CreateHoverGlowBrush(boosted.Glow);
+                });
+
+            var textCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            textCol.Children.Add(new TextBlock
+            {
+                Text = pin.Name,
+                Foreground = whiteBrush,
+                FontWeight = FontWeights.SemiBold,
+                FontSize = 13,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+            textCol.Children.Add(new TextBlock
+            {
+                Text = pin.Url.Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase).TrimEnd('/'),
+                Foreground = new SolidColorBrush(Color.FromArgb(0xDC, 0xFF, 0xFF, 0xFF)),
+                FontSize = 10.5,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 1, 0, 0)
+            });
+            Grid.SetColumn(textCol, 1);
+            contentRow.Children.Add(textCol);
+
+            cardInnerGrid.Children.Add(contentRow);
+
+            var btn = new System.Windows.Controls.Button
+            {
+                Background = System.Windows.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Stretch,
+                VerticalContentAlignment = VerticalAlignment.Stretch,
+                FocusVisualStyle = null,
+                ToolTip = $"{pin.Url} ({loc.T("Right-click to remove")})",
+                Content = cardInnerGrid
+            };
+            btn.Template = CreateTransparentButtonTemplate();
+            btn.Click += (_, _) =>
             {
                 try { Process.Start(new ProcessStartInfo(pin.Url) { UseShellExecute = true }); } catch { }
             };
@@ -111,16 +248,21 @@ public partial class WebPanelView : UserControl
                 Bind(settings, loc, onSave);
             };
             menu.Items.Add(removeItem);
-            card.ContextMenu = menu;
+            btn.ContextMenu = menu;
 
-            WebPinsPanel.Children.Add(card);
+            cardBorder.Child = btn;
+            cardHost.Children.Add(cardBorder);
+            ShortcutVisualHelper.AttachHoverGlow(btn, glowHalo, sheen, cardScale, cardBorder);
+            System.Windows.Automation.AutomationProperties.SetName(btn, pin.Name);
+
+            WebPinsPanel.Children.Add(cardHost);
         }
 
         var addBtn = new System.Windows.Controls.Button
         {
-            Width = 158,
+            Width = 156,
             Height = 62,
-            Margin = new Thickness(0, 0, 10, 10),
+            Margin = new Thickness(0, 0, 12, 12),
             Style = (Style)System.Windows.Application.Current.FindResource("PillBtnStyle"),
             Background = (Brush)System.Windows.Application.Current.FindResource("DropzoneBgBrush"),
             BorderBrush = (Brush)System.Windows.Application.Current.FindResource("DividerBrush"),
@@ -223,9 +365,10 @@ public partial class WebPanelView : UserControl
         }
     }
 
-    private static Brush TryBrush(string hex, Brush fallback)
+    private static ControlTemplate CreateTransparentButtonTemplate()
     {
-        try { return new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)); }
-        catch { return fallback; }
+        var template = new ControlTemplate(typeof(System.Windows.Controls.Button));
+        template.VisualTree = new FrameworkElementFactory(typeof(ContentPresenter));
+        return template;
     }
 }

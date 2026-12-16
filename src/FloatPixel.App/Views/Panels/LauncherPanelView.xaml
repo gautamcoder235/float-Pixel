@@ -35,6 +35,6 @@
             </Button>
         </UniformGrid>
 
-        <UniformGrid x:Name="AppLaunchSlotsGrid" Grid.Row="1" Rows="1" Columns="6" VerticalAlignment="Top"/>
+        <UniformGrid x:Name="AppLaunchSlotsGrid" Grid.Row="1" Rows="1" Columns="6" Margin="4,0" ClipToBounds="False" VerticalAlignment="Top"/>
     </Grid>
 </UserControl>

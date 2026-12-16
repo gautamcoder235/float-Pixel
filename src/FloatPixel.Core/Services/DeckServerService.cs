@@ -14,12 +14,15 @@ public sealed class DeckServerService : IDisposable
 
     public bool IsRunning { get; private set; }
     public string EndpointUrl { get; private set; } = string.Empty;
+    public int ListeningPort { get; private set; }
 
     public event Action<string>? CommandReceived;
+    public event Action<string, string, string>? AgentWebhookReceived;
 
     public bool Start(int port)
     {
-        if (IsRunning) return true;
+        if (IsRunning && ListeningPort == port) return true;
+        if (IsRunning) Stop();
 
         try
         {
@@ -28,6 +31,7 @@ public sealed class DeckServerService : IDisposable
             _listener.Start();
 
             IsRunning = true;
+            ListeningPort = port;
             var lanIp = GetLocalIPv4() ?? "127.0.0.1";
             EndpointUrl = $"http://{lanIp}:{port}/";
 
@@ -45,6 +49,7 @@ public sealed class DeckServerService : IDisposable
     public void Stop()
     {
         IsRunning = false;
+        ListeningPort = 0;
         EndpointUrl = string.Empty;
         try { _cts?.Cancel(); } catch { }
         try { _listener?.Stop(); _listener?.Close(); } catch { }
@@ -60,7 +65,22 @@ public sealed class DeckServerService : IDisposable
                 var ctx = await _listener.GetContextAsync();
                 var path = ctx.Request.Url?.AbsolutePath ?? "/";
 
-                if (path.StartsWith("/cmd/", StringComparison.OrdinalIgnoreCase))
+                if (path.Equals("/agent", StringComparison.OrdinalIgnoreCase))
+                {
+                    string source = ctx.Request.QueryString["source"] ?? "custom";
+                    string name = ctx.Request.QueryString["name"] ?? string.Empty;
+                    string body = string.Empty;
+                    if (ctx.Request.HasEntityBody)
+                    {
+                        using var reader = new System.IO.StreamReader(ctx.Request.InputStream, ctx.Request.ContentEncoding ?? Encoding.UTF8);
+                        body = await reader.ReadToEndAsync(ct);
+                    }
+                    AgentWebhookReceived?.Invoke(source, name, body);
+                    var ok = Encoding.UTF8.GetBytes("{\"ok\":true}");
+                    ctx.Response.ContentType = "application/json";
+                    await ctx.Response.OutputStream.WriteAsync(ok, ct);
+                }
+                else if (path.StartsWith("/cmd/", StringComparison.OrdinalIgnoreCase))
                 {
                     var cmd = path["/cmd/".Length..];
                     CommandReceived?.Invoke(cmd);

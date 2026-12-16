@@ -107,6 +107,16 @@ public partial class ClipboardPanelView : UserControl
             return;
         }
 
+        ClipboardScroll.HorizontalScrollBarVisibility = _isListLayout
+            ? ScrollBarVisibility.Disabled
+            : ScrollBarVisibility.Auto;
+        ClipboardScroll.VerticalScrollBarVisibility = _isListLayout
+            ? ScrollBarVisibility.Auto
+            : ScrollBarVisibility.Disabled;
+        ClipboardCardsPanel.Orientation = _isListLayout
+            ? Orientation.Vertical
+            : Orientation.Horizontal;
+
         ClipboardCardsPanel.Children.Clear();
 
         var subtleBrush = (Brush)System.Windows.Application.Current.FindResource("TextSubtleBrush");
@@ -207,29 +217,38 @@ public partial class ClipboardPanelView : UserControl
         Style iconBtnStyle,
         LocalizationService loc)
     {
+        var primaryBrush = (Brush)System.Windows.Application.Current.FindResource("TextPrimaryBrush");
+        var normalBorder = (Brush)System.Windows.Application.Current.FindResource("SurfaceSubtleBorderBrush");
+        var hoverBg = (Brush)System.Windows.Application.Current.FindResource("TileHoverBrush");
+
         var card = new Border
         {
-            Width = 158,
-            Height = 148,
+            Width = 172,
+            Height = 152,
             CornerRadius = new CornerRadius(14),
             Background = cardBg,
-            Margin = new Thickness(0, 0, 10, 10),
+            BorderBrush = normalBorder,
+            BorderThickness = new Thickness(1),
+            Margin = new Thickness(0, 0, 10, 2),
             Cursor = System.Windows.Input.Cursors.Hand,
             ClipToBounds = true
+        };
+        card.SizeChanged += (s, _) =>
+        {
+            if (s is Border b && b.ActualWidth > 0 && b.ActualHeight > 0)
+            {
+                var clipGeo = new RectangleGeometry(new Rect(0, 0, b.ActualWidth, b.ActualHeight), 14, 14);
+                clipGeo.Freeze();
+                b.Clip = clipGeo;
+            }
         };
 
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        var header = new Border
-        {
-            Background = item.IsImage ? imgHeaderBg : txtHeaderBg,
-            Padding = new Thickness(8, 5, 6, 5)
-        };
-
-        var hGrid = new Grid();
+        // Minimal top row: kind icon + time only (no size), pin & remove actions right
+        var topGrid = new Grid { Margin = new Thickness(10, 7, 6, 2) };
         var labelRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         labelRow.Children.Add(new System.Windows.Shapes.Path
         {
@@ -237,17 +256,16 @@ public partial class ClipboardPanelView : UserControl
             Height = 11,
             Stretch = Stretch.Uniform,
             Stroke = item.IsImage ? imgAccent : mutedBrush,
-            StrokeThickness = 1.8,
+            StrokeThickness = 1.75,
             Data = kindGeo,
-            Margin = new Thickness(0, 0, 5, 0),
+            Margin = new Thickness(0, 0, 6, 0),
             VerticalAlignment = VerticalAlignment.Center
         });
         labelRow.Children.Add(new TextBlock
         {
-            Text = kindText,
-            Foreground = item.IsImage ? imgAccent : mutedBrush,
-            FontSize = 11,
-            FontWeight = FontWeights.SemiBold,
+            Text = item.AgeLabel,
+            Foreground = subtleBrush,
+            FontSize = 10.5,
             VerticalAlignment = VerticalAlignment.Center
         });
 
@@ -255,7 +273,8 @@ public partial class ClipboardPanelView : UserControl
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = System.Windows.HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0.65
         };
         if (item.IsImage &&
             System.Windows.Application.Current.TryFindResource("Lucide_ScanText") is Geometry scanGeo)
@@ -280,10 +299,9 @@ public partial class ClipboardPanelView : UserControl
             loc.T("Remove"),
             () => RemoveRequested?.Invoke(this, item)));
 
-        hGrid.Children.Add(labelRow);
-        hGrid.Children.Add(actionsRow);
-        header.Child = hGrid;
-        grid.Children.Add(header);
+        topGrid.Children.Add(labelRow);
+        topGrid.Children.Add(actionsRow);
+        grid.Children.Add(topGrid);
 
         if (item.IsImage && !string.IsNullOrEmpty(item.ImagePath) && File.Exists(item.ImagePath))
         {
@@ -295,7 +313,7 @@ public partial class ClipboardPanelView : UserControl
             LoadBitmapAsync(img, item.ImagePath);
             var imgFrame = new Border
             {
-                Margin = new Thickness(5),
+                Margin = new Thickness(7, 2, 7, 7),
                 CornerRadius = new CornerRadius(10),
                 Background = cardBg,
                 ClipToBounds = true,
@@ -317,33 +335,29 @@ public partial class ClipboardPanelView : UserControl
         {
             var body = new TextBlock
             {
-                Text = item.Preview,
-                Foreground = secondaryBrush,
-                FontSize = 11.5,
+                Text = string.IsNullOrWhiteSpace(item.Text) ? item.Preview : item.Text.Trim(),
+                Foreground = primaryBrush,
+                FontSize = 12,
+                LineHeight = 17,
                 TextWrapping = TextWrapping.Wrap,
                 TextTrimming = TextTrimming.CharacterEllipsis,
-                Margin = new Thickness(10, 7, 10, 4)
+                Margin = new Thickness(10, 2, 10, 10),
+                VerticalAlignment = VerticalAlignment.Top
             };
             Grid.SetRow(body, 1);
             grid.Children.Add(body);
         }
 
-        var footerGrid = new Grid { Margin = new Thickness(10, 2, 10, 8) };
-        footerGrid.Children.Add(new TextBlock
+        card.MouseEnter += (_, _) =>
         {
-            Text = item.IsImage ? item.FooterLabel : loc.T("{0} chars", item.Text.Length),
-            Foreground = subtleBrush,
-            FontSize = 11
-        });
-        footerGrid.Children.Add(new TextBlock
+            card.Background = hoverBg;
+            actionsRow.Opacity = 1.0;
+        };
+        card.MouseLeave += (_, _) =>
         {
-            Text = item.AgeLabel,
-            Foreground = subtleBrush,
-            FontSize = 11,
-            HorizontalAlignment = System.Windows.HorizontalAlignment.Right
-        });
-        Grid.SetRow(footerGrid, 2);
-        grid.Children.Add(footerGrid);
+            card.Background = cardBg;
+            actionsRow.Opacity = 0.65;
+        };
 
         card.Child = grid;
         AttachCopyClick(card, item);
@@ -366,11 +380,10 @@ public partial class ClipboardPanelView : UserControl
     {
         var row = new Border
         {
-            Width = 248,
             Height = 46,
-            CornerRadius = new CornerRadius(10),
+            CornerRadius = new CornerRadius(12),
             Background = cardBg,
-            Margin = new Thickness(0, 0, 8, 6),
+            Margin = new Thickness(0, 0, 4, 6),
             Padding = new Thickness(10, 6, 6, 6),
             Cursor = System.Windows.Input.Cursors.Hand
         };
@@ -396,16 +409,16 @@ public partial class ClipboardPanelView : UserControl
         var textCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         textCol.Children.Add(new TextBlock
         {
-            Text = item.IsImage ? $"{loc.T("Image")} · {item.FooterLabel}" : item.Preview,
+            Text = item.IsImage ? loc.T("Image") : item.Preview,
             Foreground = secondaryBrush,
-            FontSize = 11.5,
+            FontSize = 12,
             TextTrimming = TextTrimming.CharacterEllipsis
         });
         textCol.Children.Add(new TextBlock
         {
-            Text = item.IsImage ? item.AgeLabel : $"{loc.T("{0} chars", item.Text.Length)} · {item.AgeLabel}",
+            Text = item.AgeLabel,
             Foreground = subtleBrush,
-            FontSize = 10.5,
+            FontSize = 10,
             TextTrimming = TextTrimming.CharacterEllipsis
         });
         Grid.SetColumn(textCol, 1);
@@ -541,6 +554,13 @@ public partial class ClipboardPanelView : UserControl
     }
 
     private void ClearBtn_Click(object sender, RoutedEventArgs e) => ClearClicked?.Invoke(this, EventArgs.Empty);
+
+    private void ClipboardScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        if (_isListLayout) return;
+        ClipboardScroll.ScrollToHorizontalOffset(ClipboardScroll.HorizontalOffset - e.Delta);
+        e.Handled = true;
+    }
 
     private void LayoutToggleBtn_Click(object sender, RoutedEventArgs e)
     {

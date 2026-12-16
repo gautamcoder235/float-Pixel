@@ -84,40 +84,120 @@ public partial class LauncherPanelView : UserControl
             bool hasApp = !string.IsNullOrWhiteSpace(path) && File.Exists(path);
 
             var sp = new StackPanel { HorizontalAlignment = System.Windows.HorizontalAlignment.Center, Margin = new Thickness(4) };
-            var btn = new System.Windows.Controls.Button
-            {
-                Width = 64,
-                Height = 64,
-                Style = (Style)System.Windows.Application.Current.FindResource("TileBtnStyle"),
-                HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
-                Background = hasApp ? tileBg : dropBg,
-                BorderBrush = divider,
-                BorderThickness = new Thickness(hasApp ? 0 : 1),
-                Foreground = hasApp ? white : subtle
-            };
+            System.Windows.Controls.Button btn;
 
             if (hasApp)
             {
                 string label = Path.GetFileNameWithoutExtension(path!);
-                btn.Content = new TextBlock
+                var (iconImg, domColor) = ShortcutVisualHelper.ExtractExecutableVisual(path!);
+                string? seedHex = domColor is System.Windows.Media.Color dc ? $"#{dc.R:X2}{dc.G:X2}{dc.B:X2}" : null;
+                var palette = ShortcutVisualHelper.ResolveBrandStyle(label, path!, seedHex);
+
+                var slotHost = new Grid { Width = 64, Height = 64, ClipToBounds = false };
+                var glowHalo = new Border
                 {
-                    Text = label[..Math.Min(2, label.Length)].ToUpperInvariant(),
-                    FontSize = 18,
-                    FontWeight = FontWeights.SemiBold,
-                    HorizontalAlignment = System.Windows.HorizontalAlignment.Center
+                    Margin = new Thickness(-7),
+                    CornerRadius = new CornerRadius(20),
+                    Background = ShortcutVisualHelper.CreateHoverGlowBrush(palette.Glow),
+                    Opacity = 0.0,
+                    IsHitTestVisible = false
                 };
+                slotHost.Children.Add(glowHalo);
+
+                var slotScale = new ScaleTransform(1.0, 1.0);
+                var slotBorder = new Border
+                {
+                    CornerRadius = new CornerRadius(15),
+                    Background = ShortcutVisualHelper.CreateOpaqueGradient(palette.Start, palette.Mid, palette.End),
+                    BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(0x46, 0xFF, 0xFF, 0xFF)),
+                    BorderThickness = new Thickness(1),
+                    ClipToBounds = true,
+                    Cursor = System.Windows.Input.Cursors.Hand,
+                    RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+                    RenderTransform = slotScale
+                };
+
+                var innerGrid = new Grid();
+                var sheen = new Border
+                {
+                    IsHitTestVisible = false,
+                    Opacity = 0.0,
+                    Background = new LinearGradientBrush(
+                        System.Windows.Media.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF),
+                        System.Windows.Media.Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
+                        new System.Windows.Point(0, 0),
+                        new System.Windows.Point(1, 0.9))
+                };
+                innerGrid.Children.Add(sheen);
+
+                if (iconImg is not null)
+                {
+                    var img = new System.Windows.Controls.Image
+                    {
+                        Source = iconImg,
+                        Width = 32,
+                        Height = 32,
+                        Stretch = Stretch.Uniform,
+                        HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                    RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                    innerGrid.Children.Add(img);
+                }
+                else
+                {
+                    innerGrid.Children.Add(new TextBlock
+                    {
+                        Text = label[..Math.Min(2, label.Length)].ToUpperInvariant(),
+                        Foreground = white,
+                        FontSize = 18,
+                        FontWeight = FontWeights.SemiBold,
+                        HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
+                }
+
+                btn = new System.Windows.Controls.Button
+                {
+                    Background = System.Windows.Media.Brushes.Transparent,
+                    BorderThickness = new Thickness(0),
+                    Padding = new Thickness(0),
+                    FocusVisualStyle = null,
+                    Content = innerGrid
+                };
+                var tpl = new ControlTemplate(typeof(System.Windows.Controls.Button));
+                tpl.VisualTree = new FrameworkElementFactory(typeof(ContentPresenter));
+                btn.Template = tpl;
+                slotBorder.Child = btn;
+                slotHost.Children.Add(slotBorder);
+                ShortcutVisualHelper.AttachHoverGlow(btn, glowHalo, sheen, slotScale, slotBorder);
+                System.Windows.Automation.AutomationProperties.SetName(btn, label);
+                sp.Children.Add(slotHost);
             }
             else
             {
-                btn.Content = new System.Windows.Shapes.Path
+                btn = new System.Windows.Controls.Button
                 {
-                    Width = 18,
-                    Height = 18,
-                    Stretch = Stretch.Uniform,
-                    Stroke = subtle,
-                    StrokeThickness = 1.8,
-                    Data = plusGeo
+                    Width = 64,
+                    Height = 64,
+                    Style = (Style)System.Windows.Application.Current.FindResource("TileBtnStyle"),
+                    HorizontalContentAlignment = System.Windows.HorizontalAlignment.Center,
+                    Background = dropBg,
+                    BorderBrush = divider,
+                    BorderThickness = new Thickness(1),
+                    Foreground = subtle,
+                    Content = new System.Windows.Shapes.Path
+                    {
+                        Width = 18,
+                        Height = 18,
+                        Stretch = Stretch.Uniform,
+                        Stroke = subtle,
+                        StrokeThickness = 1.8,
+                        Data = plusGeo
+                    }
                 };
+                System.Windows.Automation.AutomationProperties.SetName(btn, loc.T("Add"));
+                sp.Children.Add(btn);
             }
 
             btn.Click += (_, _) =>
@@ -164,8 +244,6 @@ public partial class LauncherPanelView : UserControl
                 menu.Items.Add(clearItem);
             }
             btn.ContextMenu = menu;
-
-            sp.Children.Add(btn);
             sp.Children.Add(new TextBlock
             {
                 Text = hasApp ? Path.GetFileNameWithoutExtension(path!) : loc.T("Add"),

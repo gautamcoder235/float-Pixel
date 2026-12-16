@@ -739,9 +739,146 @@ public partial class SettingsWindow
 
     private void RenderAgents()
     {
-        AddSectionHeader(_loc.T("AI agents").ToUpperInvariant());
-        AddToggleRow(_loc.T("Show AI agents"), _loc.T("Detect active Antigravity, Claude, Codex, and Cursor sessions."), _settings.AgentsEnabled, v => { _settings.AgentsEnabled = v; SaveAndNotify(); });
-        AddToggleRow("Notify on completion", _loc.T("Post an island notification when an AI agent finishes."), _settings.AgentsNotifyDone, v => { _settings.AgentsNotifyDone = v; SaveAndNotify(); });
+        AddSectionHeader(_loc.T("ON THE ISLAND").ToUpperInvariant());
+        AddToggleRow(
+            _loc.T("Show AI agents"),
+            _loc.T("Claude Code, Codex, Antigravity, Hermes and your own agents on the island: the pill shows what an agent is doing, a notice says when it needs you, and the Agents tab lists every session. Click one to bring its terminal forward."),
+            _settings.AgentsEnabled,
+            v => { _settings.AgentsEnabled = v; SaveAndNotify(); });
+        AddToggleRow(
+            _loc.T("Tell me when one finishes"),
+            _loc.T("A notice when an agent ends its turn, not only when it needs you."),
+            _settings.AgentsNotifyDone,
+            v => { _settings.AgentsNotifyDone = v; SaveAndNotify(); });
+
+        AddSectionHeader(_loc.T("AGENTS").ToUpperInvariant());
+        var svc = new AgentMonitorService();
+
+        bool claudeConnected = svc.IsAgentHooksConnected(AgentKind.Claude);
+        AddActionRow(
+            "Claude Code",
+            claudeConnected
+                ? $"{_loc.T("Connected")} · {AgentMonitorService.ClaudeSettingsPath}"
+                : _loc.T("Connect writes only NotchPixel's entries into that agent's own file, after keeping a copy of it beside the file (.notchpixel-backup)."),
+            _loc.T(claudeConnected ? "Disconnect" : "Connect"),
+            () =>
+            {
+                _ = claudeConnected
+                    ? svc.DisconnectAgentHooks(AgentKind.Claude)
+                    : svc.ConnectAgentHooks(AgentKind.Claude, _settings.NotifyPort);
+                RenderCategory("AI agents");
+            });
+
+        bool codexConnected = svc.IsAgentHooksConnected(AgentKind.Codex);
+        AddActionRow(
+            "Codex CLI",
+            codexConnected
+                ? $"{_loc.T("Connected")} · {_loc.T("One more step in Codex")} (/hooks -> T)"
+                : $"{_loc.T("Reports to http://127.0.0.1:{0}/agent", _settings.NotifyPort)} · ~/.codex/hooks.json",
+            _loc.T(codexConnected ? "Disconnect" : "Connect"),
+            () =>
+            {
+                _ = codexConnected
+                    ? svc.DisconnectAgentHooks(AgentKind.Codex)
+                    : svc.ConnectAgentHooks(AgentKind.Codex, _settings.NotifyPort);
+                RenderCategory("AI agents");
+            });
+
+        AddInfoRow(
+            "Antigravity",
+            $"{_loc.T("Connected")} · Real-time brain transcript & IDE window tracking");
+
+        AddSectionHeader(_loc.T("YOUR OWN AGENTS").ToUpperInvariant());
+        AddInfoRow(
+            _loc.T("Custom agent"),
+            _loc.T("Reports to http://127.0.0.1:{0}/agent?source=custom&name={1}", _settings.NotifyPort, "my-agent"));
+
+        var addRow = CreateSettingRowGrid(
+            _loc.T("Add an agent"),
+            _loc.T("A harness or a script of your own: add it by name, paste its lines into it, and it shows on the island like Claude Code does. Only the names here are heard."));
+        var addControls = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var customBox = CreateStyledTextBox(string.Empty, 175);
+        var addBtn = new Button
+        {
+            Content = _loc.T("Add"),
+            Style = (Style)FindResource("SettingsActionBtnStyle"),
+            Margin = new Thickness(8, 0, 0, 0)
+        };
+        addBtn.Click += (_, _) =>
+        {
+            string val = customBox.Text.Trim();
+            if (!string.IsNullOrWhiteSpace(val) &&
+                !_settings.CustomAgents.Any(a => string.Equals(a, val, StringComparison.OrdinalIgnoreCase)))
+            {
+                _settings.CustomAgents.Add(val);
+                SaveAndNotify();
+                RenderCategory("AI agents");
+            }
+        };
+        addControls.Children.Add(customBox);
+        addControls.Children.Add(addBtn);
+        Grid.SetColumn(addControls, 1);
+        addRow.Children.Add(addControls);
+        AddSettingRow(addRow);
+
+        foreach (var custom in _settings.CustomAgents.ToList())
+        {
+            string agentName = custom;
+            var row = CreateSettingRowGrid(
+                agentName,
+                AgentMonitorService.BuildCustomAgentSnippet(agentName, _settings.NotifyPort));
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var copyBtn = new Button
+            {
+                Content = "Copy",
+                Style = (Style)FindResource("SettingsActionBtnStyle"),
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            copyBtn.Click += (_, _) =>
+            {
+                try { Clipboard.SetText(AgentMonitorService.BuildCustomAgentSnippet(agentName, _settings.NotifyPort)); } catch { }
+            };
+            var testBtn = new Button
+            {
+                Content = _loc.T("Test"),
+                Style = (Style)FindResource("SettingsActionBtnStyle"),
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            testBtn.Click += (_, _) =>
+            {
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+                        string uri = $"http://127.0.0.1:{_settings.NotifyPort}/agent?source=custom&name={Uri.EscapeDataString(agentName)}";
+                        using var body = new System.Net.Http.StringContent(
+                            "{\"event\":\"PreToolUse\",\"tool\":\"Edit\",\"detail\":\"Program.cs\"}",
+                            System.Text.Encoding.UTF8,
+                            "application/json");
+                        await client.PostAsync(uri, body);
+                    }
+                    catch { }
+                });
+            };
+            var delBtn = new Button
+            {
+                Content = _loc.T("Remove"),
+                Style = (Style)FindResource("SettingsActionBtnStyle")
+            };
+            delBtn.Click += (_, _) =>
+            {
+                _settings.CustomAgents.Remove(agentName);
+                SaveAndNotify();
+                RenderCategory("AI agents");
+            };
+            actions.Children.Add(copyBtn);
+            actions.Children.Add(testBtn);
+            actions.Children.Add(delBtn);
+            Grid.SetColumn(actions, 1);
+            row.Children.Add(actions);
+            AddSettingRow(row);
+        }
     }
 
     private void RenderTools()

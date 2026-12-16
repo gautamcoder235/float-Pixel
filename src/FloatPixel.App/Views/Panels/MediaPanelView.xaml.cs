@@ -16,13 +16,9 @@ public partial class MediaPanelView : UserControl
     private bool _suppressVolumeEvent;
     private bool _isDraggingVolume;
     private DateTimeOffset _lastVolumeDragUtc = DateTimeOffset.MinValue;
-    private bool _showLyricsInfo;
     private bool _isScrubbing;
     private bool _isMuted;
     private Brush? _lastActiveBrush;
-    private LocalizationService? _lastLoc;
-    private string? _lastActiveLyricLine;
-    private string? _lastLyricsStatusKey;
     private string? _lastTrackSignature;
     private ImageSource? _lastAlbumArt;
 
@@ -32,7 +28,6 @@ public partial class MediaPanelView : UserControl
     public event EventHandler<int>? VolumeChanged;
     public event EventHandler<double>? SeekRequested;
     public event EventHandler? MusicMuteToggled;
-    public event EventHandler? LyricsToggled;
 
     public MediaPanelView()
     {
@@ -52,11 +47,6 @@ public partial class MediaPanelView : UserControl
             else
             {
                 SmoothReveal.SnapChildren(innerGrid);
-                if (!_showLyricsInfo && LyricsBanner.Visibility == Visibility.Visible)
-                {
-                    SmoothReveal.SnapVisible(LyricsBanner);
-                    LyricsBanner.Visibility = Visibility.Collapsed;
-                }
             }
         }
     }
@@ -103,97 +93,9 @@ public partial class MediaPanelView : UserControl
         MusicMuteIcon.Stroke = (Brush)System.Windows.Application.Current.FindResource(isMuted ? "DangerDotBrush" : "TextMutedBrush");
     }
 
-    public void SetLyrics(string? activeLine, string? statusKey)
-    {
-        _lastActiveLyricLine = activeLine;
-        _lastLyricsStatusKey = statusKey;
-
-        if (!string.IsNullOrWhiteSpace(activeLine))
-        {
-            bool lineChanged = !string.Equals(LyricsActiveText.Text, activeLine, StringComparison.Ordinal);
-            bool wasVisible = LyricsActiveText.Visibility == Visibility.Visible;
-            LyricsActiveText.Text = activeLine;
-            if (!wasVisible)
-            {
-                SmoothReveal.ShowAnimated(LyricsActiveText, 180, offsetY: 5.0, startScale: 0.98, allowHitTest: false);
-            }
-            else if (lineChanged && IsVisible && IsLoaded)
-            {
-                SmoothReveal.Reveal(LyricsActiveText, 0, 170, offsetY: 5.0, startScale: 1.0);
-            }
-            LyricsStatusText.Visibility = Visibility.Collapsed;
-            LyricsLinesList.Visibility = Visibility.Collapsed;
-            if (_showLyricsInfo)
-            {
-                LyricsStatusText.Text = activeLine;
-                LyricsStatusText.Visibility = Visibility.Visible;
-                if (LyricsBanner.Visibility != Visibility.Visible)
-                {
-                    SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
-                }
-            }
-            return;
-        }
-
-        LyricsActiveText.Text = string.Empty;
-        if (LyricsActiveText.Visibility == Visibility.Visible)
-        {
-            SmoothReveal.HideAnimated(LyricsActiveText, 140, offsetY: 4.0, endScale: 0.98);
-        }
-
-        if (!string.IsNullOrWhiteSpace(statusKey))
-        {
-            var resolved = _lastLoc is not null ? _lastLoc.T(statusKey) : statusKey;
-            LyricsStatusText.Text = resolved;
-            LyricsStatusText.Visibility = Visibility.Visible;
-            LyricsLinesList.Visibility = Visibility.Collapsed;
-            if (_showLyricsInfo && LyricsBanner.Visibility != Visibility.Visible)
-            {
-                SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
-            }
-            else if (!_showLyricsInfo && LyricsBanner.Visibility == Visibility.Visible)
-            {
-                SmoothReveal.HideAnimated(LyricsBanner, 160, offsetY: 4.0, endScale: 0.97);
-            }
-        }
-        else if (LyricsLinesList.Items.Count == 0 && LyricsBanner.Visibility == Visibility.Visible)
-        {
-            SmoothReveal.HideAnimated(LyricsBanner, 160, offsetY: 4.0, endScale: 0.97);
-        }
-    }
-
-    public void SetPlainLyrics(IReadOnlyList<string> lines, string? statusKey = null)
-    {
-        LyricsLinesList.ItemsSource = lines;
-        if (lines.Count > 0)
-        {
-            LyricsActiveText.Visibility = Visibility.Collapsed;
-            LyricsStatusText.Visibility = Visibility.Collapsed;
-            if (LyricsLinesList.Visibility != Visibility.Visible)
-            {
-                SmoothReveal.ShowAnimated(LyricsLinesList, 200, offsetY: 6.0, startScale: 0.98);
-            }
-            else if (IsVisible && IsLoaded)
-            {
-                SmoothReveal.FadeIn(LyricsLinesList, 0, 180);
-            }
-            if (_showLyricsInfo && LyricsBanner.Visibility != Visibility.Visible)
-            {
-                SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
-            }
-        }
-        else
-        {
-            LyricsLinesList.Visibility = Visibility.Collapsed;
-            SetLyrics(null, statusKey);
-        }
-    }
-
     public void UpdateMedia(MediaStateSnapshot media, Brush activeBrush, ImageSource? albumArt, Brush? albumTint, LocalizationService loc)
     {
         _lastActiveBrush = activeBrush;
-        _lastLoc = loc;
-        LyricsBtn.ToolTip = loc.T("Lyrics");
         MusicMuteBtn.ToolTip = loc.T(_isMuted ? "Muted" : "Mute");
 
         bool hasTrack = media.HasSession && !string.IsNullOrWhiteSpace(media.Title);
@@ -239,17 +141,11 @@ public partial class MediaPanelView : UserControl
                     UpdateDotProgress(0, activeBrush);
                 }
             }
-
-            if (_showLyricsInfo && string.IsNullOrWhiteSpace(_lastActiveLyricLine) && string.IsNullOrWhiteSpace(_lastLyricsStatusKey) && LyricsLinesList.Items.Count == 0)
-            {
-                LyricsStatusText.Text = loc.T("No lyrics for this song");
-                LyricsStatusText.Visibility = Visibility.Visible;
-            }
         }
         else
         {
             MediaTitleText.Text = loc.T("Nothing playing");
-            MediaArtistText.Text = loc.T("Play a song and its lyrics show up here.");
+            MediaArtistText.Text = loc.T("Play Spotify, YouTube, or any media");
             MediaPlayPauseIcon.Data = (Geometry)System.Windows.Application.Current.FindResource("Lucide_Play");
             MediaArtistText.Foreground = (Brush)System.Windows.Application.Current.FindResource("TextMutedBrush");
             if (trackChanged && IsVisible && IsLoaded)
@@ -260,12 +156,6 @@ public partial class MediaPanelView : UserControl
             if (!_isScrubbing)
             {
                 UpdateDotProgress(0, activeBrush);
-            }
-
-            if (_showLyricsInfo && string.IsNullOrWhiteSpace(_lastActiveLyricLine) && string.IsNullOrWhiteSpace(_lastLyricsStatusKey))
-            {
-                LyricsStatusText.Text = loc.T("Lyrics are off");
-                LyricsStatusText.Visibility = Visibility.Visible;
             }
         }
     }
@@ -337,31 +227,6 @@ public partial class MediaPanelView : UserControl
     {
         SetMuted(!_isMuted);
         MusicMuteToggled?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void LyricsBtn_Click(object sender, RoutedEventArgs e)
-    {
-        _showLyricsInfo = !_showLyricsInfo;
-        LyricsBtnIcon.Stroke = (Brush)System.Windows.Application.Current.FindResource(_showLyricsInfo ? "ActiveAccentBrush" : "TextMutedBrush");
-        if (_showLyricsInfo)
-        {
-            if (LyricsLinesList.Items.Count > 0)
-            {
-                LyricsStatusText.Visibility = Visibility.Collapsed;
-                LyricsLinesList.Visibility = Visibility.Visible;
-            }
-            else if (string.IsNullOrWhiteSpace(LyricsStatusText.Text))
-            {
-                LyricsStatusText.Text = _lastLoc?.T("Lyrics are off") ?? "Lyrics are off";
-                LyricsStatusText.Visibility = Visibility.Visible;
-            }
-            SmoothReveal.ShowAnimated(LyricsBanner, 200, offsetY: 6.0, startScale: 0.97);
-        }
-        else
-        {
-            SmoothReveal.HideAnimated(LyricsBanner, 160, offsetY: 4.0, endScale: 0.97);
-        }
-        LyricsToggled?.Invoke(this, EventArgs.Empty);
     }
 
     private void MusicVolumeSlider_DragStart(object sender, MouseButtonEventArgs e)

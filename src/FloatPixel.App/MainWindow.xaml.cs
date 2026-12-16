@@ -55,7 +55,6 @@ public partial class MainWindow : Window
     private readonly NotificationService _notifications = new();
     private readonly DeckServerService _deck = new();
     private readonly ObsWebSocketService _obs = new();
-    private readonly LyricsService _lyrics = new();
     private readonly TwitchChatService _twitchChat = new();
     private readonly WindowEnumeratorService _windowEnumerator = new();
     private readonly StartupService _startup = new();
@@ -140,13 +139,12 @@ public partial class MainWindow : Window
     private BitmapImage? _mediaAlbumBmp;
     private MediaStateSnapshot? _lastMedia;
     private WeatherSnapshot? _lastWeather;
+    private IReadOnlyList<AgentActivityItem>? _latestAgents;
     private uint _lastClipboardSequenceNumber;
     private bool _isClipboardReadScheduled;
     private ObsRecordStatus? _lastObsStatus;
     private int? _lastObservedVolume;
     private bool? _lastObservedMute;
-    private string? _currentLyricsKey;
-    private LyricsResult? _currentLyricsResult;
     private string? _lastActiveChatChannel;
     private SettingsWindow? _settingsWindow;
     private GamerStripWindow? _gamerStrip;
@@ -244,6 +242,17 @@ public partial class MainWindow : Window
         RefreshChatPanel();
 
         _deck.CommandReceived += cmd => Dispatcher.Invoke(() => HandleDeckCommand(cmd));
+        _deck.AgentWebhookReceived += (source, name, body) => Dispatcher.InvokeAsync(() => OnAgentWebhookReceived(source, name, body));
+        _agents.AttentionRequested += ag => Dispatcher.InvokeAsync(() =>
+        {
+            if (!_settings.AgentsEnabled) return;
+            RaiseNotification(ag.Name, ag.Workspace, ag.CurrentAction, HudKind.Notification, showHud: true, playSound: _settings.NotifySound);
+        });
+        _agents.SessionCompleted += ag => Dispatcher.InvokeAsync(() =>
+        {
+            if (!_settings.AgentsEnabled || !_settings.AgentsNotifyDone) return;
+            RaiseNotification(ag.Name, ag.Workspace, _loc.T("Finished just now"), HudKind.Notification, showHud: true, playSound: _settings.NotifySound);
+        });
         _obs.RecordStatusChanged += (_, status) => Dispatcher.Invoke(() => OnObsRecordStatusChanged(status));
         _twitchChat.MessageReceived += (_, msg) => Dispatcher.Invoke(() => OnTwitchChatMessage(msg));
         _twitchChat.StateChanged += (_, _) => Dispatcher.Invoke(RefreshChatPanel);
@@ -318,6 +327,11 @@ public partial class MainWindow : Window
             _ = SyncObsConnectionAsync();
             _ = SyncChatConnectionAsync();
             _discord.AutoConnectIfConfigured(_settings);
+            if (_settings.AgentsEnabled && !_deck.IsRunning)
+            {
+                _deck.Start(_settings.NotifyPort);
+                PanelDeck.UpdateState(_deck.IsRunning, _deck.EndpointUrl, _settings.NotifyPort, bindFailed: false, _loc);
+            }
             if (!_settings.HasShownWelcome)
             {
                 _settings.HasShownWelcome = true;
@@ -355,20 +369,6 @@ public partial class MainWindow : Window
         {
             _controls.ToggleSpeakerMute();
             await RefreshControlsAsync(showVolumeHudOnChange: true);
-        };
-        PanelMedia.LyricsToggled += (_, _) =>
-        {
-            _settings.LyricsEnabled = !_settings.LyricsEnabled;
-            SettingsStore.Save(_settings);
-            if (_settings.LyricsEnabled && _lastMedia is { HasSession: true } media && !string.IsNullOrWhiteSpace(media.Title))
-            {
-                StartLyricsFetch($"{media.Title}|{media.Artist}", media.Title, media.Artist, media.Duration);
-            }
-            else if (!_settings.LyricsEnabled)
-            {
-                _currentLyricsResult = null;
-                PanelMedia.SetPlainLyrics([], "Lyrics are off");
-            }
         };
 
         PanelWeb.Bind(_settings, _loc, () => SettingsStore.Save(_settings));
@@ -616,7 +616,7 @@ public partial class MainWindow : Window
         PanelSettings.OpenFullSettingsRequested += (_, _) => OpenSettingsWindow();
 
         PanelAgents.RefreshRequested += (_, _) => _ = RefreshAgentsSnapshotAsync();
-        PanelAgents.SettingsRequested += (_, _) => OpenSettingsWindow("AI & Tools");
+        PanelAgents.SettingsRequested += (_, _) => OpenSettingsWindow("AI agents");
         PanelAgents.FocusAgentWindowRequested += (_, hwnd) => FocusWindowHandle(hwnd);
     }
 
@@ -1828,12 +1828,22 @@ public partial class MainWindow : Window
         try
         {
             var items = await Task.Run(() => _agents.PollActiveAgents());
+            _latestAgents = items;
             PanelAgents.Refresh(items, _loc);
         }
         catch { }
         finally
         {
             _isAgentScanRunning = false;
+        }
+    }
+
+    private void OnAgentWebhookReceived(string source, string name, string body)
+    {
+        if (!_settings.AgentsEnabled) return;
+        if (_agents.IngestWebhookPayload(source, name, body, _settings.CustomAgents))
+        {
+            _ = RefreshAgentsSnapshotAsync();
         }
     }
 
@@ -2108,30 +2118,9 @@ public partial class MainWindow : Window
                         }
                     }
                 }
-
-                string trackKey = $"{media.Title}|{media.Artist}";
-                if (!string.Equals(trackKey, _currentLyricsKey, StringComparison.Ordinal))
-                {
-                    _currentLyricsKey = trackKey;
-                    _currentLyricsResult = null;
-                    if (_settings.LyricsEnabled)
-                    {
-                        StartLyricsFetch(trackKey, media.Title, media.Artist, media.Duration);
-                    }
-                    else
-                    {
-                        PanelMedia.SetPlainLyrics([], "Lyrics are off");
-                    }
-                }
-                else if (_settings.LyricsEnabled && _currentLyricsResult is not null)
-                {
-                    ApplyLyricsToMediaPanel(_currentLyricsResult, media.Position);
-                }
             }
             else
             {
-                _currentLyricsKey = null;
-                _currentLyricsResult = null;
                 if (string.Equals(_settings.IdleShows, "weather", StringComparison.OrdinalIgnoreCase))
                 {
                     _lastWeather = await _weather.GetWeatherAsync(_settings.WeatherLatitude, _settings.WeatherLongitude, _settings.WeatherFahrenheit);
@@ -2198,7 +2187,7 @@ public partial class MainWindow : Window
             }
 
             if (_settings.AgentsEnabled && !_isAgentScanRunning &&
-                ((_isExpanded && _activePanel == CardPanel.Agents) || (_settings.AgentsNotifyDone && _tickCounter % 3 == 0)))
+                ((_isExpanded && _activePanel == CardPanel.Agents) || (_tickCounter % 2 == 0)))
             {
                 _isAgentScanRunning = true;
                 _ = Task.Run(() =>
@@ -2213,6 +2202,7 @@ public partial class MainWindow : Window
                         if (t.IsCompletedSuccessfully)
                         {
                             var (active, completed) = t.Result;
+                            _latestAgents = active;
                             if (_isExpanded && _activePanel == CardPanel.Agents)
                             {
                                 PanelAgents.Refresh(active, _loc);
@@ -2255,6 +2245,11 @@ public partial class MainWindow : Window
         if (_focusRunning)
         {
             return FormatTimer(_focusRemainingSeconds);
+        }
+
+        if (_settings.AgentsEnabled && _latestAgents?.FirstOrDefault(a => a.State is AgentState.Waiting or AgentState.Working) is { } liveAgent)
+        {
+            return $"{liveAgent.Name} · {(!string.IsNullOrWhiteSpace(liveAgent.CurrentAction) ? liveAgent.CurrentAction : _loc.T(liveAgent.Status))}";
         }
 
         return (_settings.IdleShows ?? "empty").ToLowerInvariant() switch
@@ -2366,43 +2361,6 @@ public partial class MainWindow : Window
                     break;
                 }
             }
-        }
-    }
-
-    private void StartLyricsFetch(string trackKey, string title, string artist, TimeSpan duration)
-    {
-        PanelMedia.SetPlainLyrics([], "Finding the lyrics…");
-        _ = Task.Run(async () =>
-        {
-            var result = await _lyrics.GetLyricsAsync(title, artist, duration > TimeSpan.Zero ? duration : null);
-            await Dispatcher.InvokeAsync(() =>
-            {
-                if (!string.Equals(_currentLyricsKey, trackKey, StringComparison.Ordinal) || !_settings.LyricsEnabled)
-                {
-                    return;
-                }
-                _currentLyricsResult = result;
-                ApplyLyricsToMediaPanel(result, _lastMedia?.Position ?? TimeSpan.Zero);
-            });
-        });
-    }
-
-    private void ApplyLyricsToMediaPanel(LyricsResult result, TimeSpan position)
-    {
-        switch (result.Status)
-        {
-            case LyricsFetchStatus.FoundSynced:
-                PanelMedia.SetLyrics(_lyrics.GetCurrentLine(result, position), null);
-                break;
-            case LyricsFetchStatus.FoundPlain:
-                PanelMedia.SetPlainLyrics(result.PlainLines, "Not timed to the song. Scroll to follow along.");
-                break;
-            case LyricsFetchStatus.NetworkError:
-                PanelMedia.SetPlainLyrics([], "Couldn't reach the lyrics library");
-                break;
-            default:
-                PanelMedia.SetPlainLyrics([], "No lyrics for this song");
-                break;
         }
     }
 

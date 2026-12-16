@@ -34,8 +34,12 @@
             </StackPanel>
         </Grid>
 
-        <ScrollViewer Grid.Row="1" Style="{StaticResource HiddenScrollViewer}">
-            <WrapPanel x:Name="ClipboardCardsPanel"/>
+        <ScrollViewer x:Name="ClipboardScroll"
+                      Grid.Row="1"
+                      HorizontalScrollBarVisibility="Auto"
+                      VerticalScrollBarVisibility="Disabled"
+                      PreviewMouseWheel="ClipboardScroll_PreviewMouseWheel">
+            <StackPanel x:Name="ClipboardCardsPanel" Orientation="Horizontal" Margin="2,2,2,4"/>
         </ScrollViewer>
     </Grid>
 </UserControl>

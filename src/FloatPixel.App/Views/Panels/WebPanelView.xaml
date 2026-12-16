@@ -6,11 +6,10 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <ScrollViewer Style="{StaticResource HiddenScrollViewer}">
-            <WrapPanel x:Name="WebPinsPanel" Margin="2,4"/>
+            <WrapPanel x:Name="WebPinsPanel" Margin="8,8,2,4" ClipToBounds="False"/>
         </ScrollViewer>
 
         <Border x:Name="AddPinBar"
@@ -63,8 +62,5 @@
                         Click="AddPinCancelBtn_Click"/>
             </Grid>
         </Border>
-
-        <TextBlock x:Name="WebHintText" Grid.Row="2" Text="Add a site: any page, signed in, one click away."
-                   Foreground="{StaticResource TextSubtleBrush}" FontFamily="{DynamicResource ActiveUiFont}" FontSize="{StaticResource FontSizeBase}" Margin="4,4,0,2"/>
     </Grid>
 </UserControl>

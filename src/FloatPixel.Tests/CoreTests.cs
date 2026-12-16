@@ -299,4 +299,52 @@ public class CoreTests
         Assert.Equal("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify", svc.Items[0].AppAumid);
         Assert.Equal(iconBytes, svc.Items[0].AppIconBytes);
     }
+
+    [Fact]
+    public void ShortcutVisualHelper_KnownAndCustomSites_ProduceBrightOpaqueGradientsWithIcons()
+    {
+        var ytMusic = FloatPixel.Helpers.ShortcutVisualHelper.ResolveBrandStyle("YT Music", "https://music.youtube.com");
+        var youtube = FloatPixel.Helpers.ShortcutVisualHelper.ResolveBrandStyle("YouTube", "https://www.youtube.com");
+        var spotify = FloatPixel.Helpers.ShortcutVisualHelper.ResolveBrandStyle("Spotify", "https://open.spotify.com");
+        var custom = FloatPixel.Helpers.ShortcutVisualHelper.ResolveBrandStyle("Docs", "https://example.org", "#1E1E26");
+
+        Assert.NotNull(ytMusic.IconGeometry);
+        Assert.NotNull(youtube.IconGeometry);
+        Assert.NotNull(spotify.IconGeometry);
+        Assert.True(ytMusic.Start.R > 220);
+        Assert.True(spotify.Start.G > 210);
+        Assert.Equal(255, custom.Start.A);
+        Assert.True(Math.Max(custom.Start.R, Math.Max(custom.Start.G, custom.Start.B)) > 180);
+    }
+
+    [Fact]
+    public void AgentMonitorService_WebhookAndToolClassification_UpdatesLiveStateAndCounters()
+    {
+        var svc = new AgentMonitorService();
+        bool waitingFired = false;
+        svc.AttentionRequested += _ => waitingFired = true;
+
+        Assert.True(svc.IngestWebhookPayload(
+            "claude",
+            "",
+            "{\"session_id\":\"s1\",\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Edit\",\"cwd\":\"E:\\\\Codes\\\\Demo\",\"tool_input\":{\"file_path\":\"MainWindow.xaml.cs\"}}"));
+
+        var items = svc.PollActiveAgents();
+        var item = Assert.Single(items, x => x.SessionId == "Claude:s1");
+        Assert.Equal(AgentKind.Claude, item.Kind);
+        Assert.Equal(AgentState.Working, item.State);
+        Assert.Equal(AgentToolKind.Editing, item.ToolKind);
+        Assert.Equal("Editing MainWindow.xaml.cs", item.CurrentAction);
+        Assert.Equal(1, item.EditedCount);
+
+        Assert.True(svc.IngestWebhookPayload(
+            "claude",
+            "",
+            "{\"session_id\":\"s1\",\"hook_event_name\":\"PermissionRequest\",\"message\":\"Approve command?\"}"));
+        Assert.True(waitingFired);
+
+        // Unlisted custom agent is rejected when allow-list is non-empty
+        Assert.False(svc.IngestWebhookPayload("custom", "rogue-bot", "{}", ["my-bot"]));
+        Assert.True(svc.IngestWebhookPayload("custom", "my-bot", "{\"event\":\"PreToolUse\",\"tool\":\"Bash\",\"detail\":\"dotnet test\"}", ["my-bot"]));
+    }
 }
